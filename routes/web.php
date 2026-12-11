@@ -1,131 +1,171 @@
 <?php
 
-use App\Enums\Peran;
-use App\Http\Controllers\Auth\GantiPasswordController;
-use App\Http\Controllers\Auth\LoginController;
-use App\Http\Controllers\BuktiPembayaranController;
-use App\Http\Controllers\Mitra\BerandaController;
-use App\Http\Controllers\Mitra\KartuPiutangController as MitraKartuPiutangController;
-use App\Http\Controllers\Mitra\KonfirmasiPembayaranController;
-use App\Http\Controllers\Mitra\KritikSaranController as MitraKritikSaranController;
-use App\Http\Controllers\PortalController;
-use App\Http\Controllers\Tjsl\AngsuranController;
-use App\Http\Controllers\Tjsl\DashboardController;
-use App\Http\Controllers\Tjsl\KartuPiutangController as TjslKartuPiutangController;
-use App\Http\Controllers\Tjsl\KolektibilitasController;
-use App\Http\Controllers\Tjsl\KritikSaranController as TjslKritikSaranController;
-use App\Http\Controllers\Tjsl\NotifikasiController;
-use App\Http\Controllers\Tjsl\PenilaianKelayakanController;
-use App\Http\Controllers\Tjsl\PenyaluranController;
-use App\Http\Controllers\Tjsl\SuratTagihController;
-use App\Http\Controllers\Tjsl\VerifikasiKonfirmasiController;
+use App\Http\Controllers\AkunController;
+use App\Http\Controllers\AkunMitraController;
+use App\Http\Controllers\BukuBesarController;
+use App\Http\Controllers\CicilanController;
+use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\JaminanController;
+use App\Http\Controllers\JurnalController;
+use App\Http\Controllers\KartuPiutangController;
+use App\Http\Controllers\KolektibilitasController;
+use App\Http\Controllers\KontrakController;
+use App\Http\Controllers\KritikSaranController;
+use App\Http\Controllers\LaporanController;
+use App\Http\Controllers\MasukController;
+use App\Http\Controllers\MitraBinaanController;
+use App\Http\Controllers\NeracaSaldoController;
+use App\Http\Controllers\PenggunaController;
+use App\Http\Controllers\PenyaluranController;
+use App\Http\Controllers\PenyisihanController;
+use App\Http\Controllers\PortalMitraController;
+use App\Http\Controllers\ProposalController;
+use App\Http\Controllers\RekapPenerimaanController;
+use App\Http\Controllers\SurveiController;
+use App\Http\Controllers\TagihanController;
+use App\Http\Controllers\VerifikasiController;
+use App\Models\User;
 use Illuminate\Support\Facades\Route;
-use Spatie\Permission\Middleware\RoleMiddleware;
 
-$ops = Peran::StafOperasional->value;
-$akt = Peran::StafAkuntansi->value;
-$mgr = Peran::Manager->value;
-$adm = Peran::Admin->value;
-$mitra = Peran::MitraBinaan->value;
+$ops = User::OPERASIONAL;
+$akt = User::AKUNTANSI;
+$mgr = User::MANAGER;
+$adm = User::ADMIN;
+$internal = "akses:{$ops},{$akt},{$mgr},{$adm}";
 
-Route::get('/', fn () => auth()->check() ? redirect()->route('portal') : redirect()->route('login'));
-
+// Masuk, keluar, ganti kata sandi
+Route::get('/', [MasukController::class, 'beranda'])->name('beranda');
 Route::middleware('guest')->group(function () {
-    Route::get('/login', [LoginController::class, 'create'])->name('login');
-    Route::post('/login', [LoginController::class, 'store'])->name('login.store');
+    Route::get('/masuk', [MasukController::class, 'formMasuk'])->name('login');
+    Route::post('/masuk', [MasukController::class, 'masuk'])->name('masuk');
+});
+Route::post('/keluar', [MasukController::class, 'keluar'])->middleware('auth')->name('keluar');
+Route::middleware('akses')->group(function () {
+    Route::get('/ganti-sandi', [MasukController::class, 'formGantiSandi'])->name('ganti-sandi');
+    Route::put('/ganti-sandi', [MasukController::class, 'gantiSandi'])->name('ganti-sandi.simpan');
 });
 
-Route::middleware('auth')->group(function () {
-    Route::post('/logout', [LoginController::class, 'destroy'])->name('logout');
-    Route::get('/ganti-password', [GantiPasswordController::class, 'edit'])->name('password.edit');
-    Route::put('/ganti-password', [GantiPasswordController::class, 'update'])->name('password.update');
+// Portal Mitra Binaan (login dengan nomor kontrak)
+Route::middleware('akses:'.User::MITRA)->prefix('mitra')->name('portal.')->group(function () {
+    Route::get('/', [PortalMitraController::class, 'beranda'])->name('index');
+    Route::get('/konfirmasi', [PortalMitraController::class, 'konfirmasi'])->name('konfirmasi');
+    Route::post('/konfirmasi', [PortalMitraController::class, 'kirimKonfirmasi'])->name('konfirmasi.kirim');
+    Route::get('/kartu-piutang', [PortalMitraController::class, 'kartu'])->name('kartu');
+    Route::get('/kritik-saran', [PortalMitraController::class, 'kritik'])->name('kritik');
+    Route::post('/kritik-saran', [PortalMitraController::class, 'kirimKritik'])->name('kritik.kirim');
+    Route::get('/bukti/{konfirmasi}', [PortalMitraController::class, 'bukti'])->name('bukti');
 });
 
-Route::middleware(['auth', 'akun.aktif', 'wajib.ganti.sandi'])->group(function () use ($ops, $akt, $mgr, $adm, $mitra) {
+// Portal Unit TJSL: semua petugas
+Route::middleware($internal)->group(function () {
+    Route::get('/badge', [DashboardController::class, 'badge'])->name('badge');
+});
 
-    Route::get('/portal', PortalController::class)->name('portal');
+// Dashboard: semua petugas (Manager mendapat dashboard ringkasan khusus)
+Route::get('/dashboard', [DashboardController::class, 'index'])->middleware($internal)->name('dashboard');
 
-    // Unduh bukti pembayaran: hak akses diperiksa KonfirmasiPembayaranPolicy::lihatBukti
-    Route::get('/bukti-pembayaran/{konfirmasi}', [BuktiPembayaranController::class, 'show'])
-        ->name('bukti-pembayaran.show');
+// Kritik & saran, akun mitra: Staf Operasional, Staf Akuntansi, Admin
+Route::middleware("akses:{$ops},{$akt},{$adm}")->group(function () {
+    Route::get('/kritik-saran', [KritikSaranController::class, 'index'])->name('kritik-saran');
+    Route::get('/akun-mitra', [AkunMitraController::class, 'index'])->name('akun-mitra');
+});
 
-    /*
-    |--------------------------------------------------------------------------
-    | Portal Mitra Binaan
-    |--------------------------------------------------------------------------
-    */
-    Route::prefix('mitra')->name('mitra.')->middleware(RoleMiddleware::using($mitra))->group(function () {
-        Route::get('/', BerandaController::class)->name('beranda');
+// Laporan (hanya lihat): Staf Operasional, Staf Akuntansi, Manager
+Route::middleware("akses:{$ops},{$akt},{$mgr}")->group(function () {
+    Route::get('/jurnal', [JurnalController::class, 'index'])->name('jurnal');
+    Route::get('/kartu-piutang', [KartuPiutangController::class, 'index'])->name('kartu-piutang');
+    Route::get('/buku-besar', [BukuBesarController::class, 'index'])->name('buku-besar');
+    Route::get('/neraca-saldo', [NeracaSaldoController::class, 'index'])->name('neraca-saldo');
+    Route::get('/rekap-penerimaan', [RekapPenerimaanController::class, 'index'])->name('rekap-penerimaan');
 
-        Route::get('/konfirmasi', [KonfirmasiPembayaranController::class, 'index'])->name('konfirmasi.index');
-        Route::get('/konfirmasi/buat', [KonfirmasiPembayaranController::class, 'create'])->name('konfirmasi.create');
-        Route::post('/konfirmasi', [KonfirmasiPembayaranController::class, 'store'])
-            ->middleware('throttle:10,1')
-            ->name('konfirmasi.store');
-
-        Route::get('/kartu-piutang', MitraKartuPiutangController::class)->name('kartu-piutang');
-
-        Route::get('/kritik-saran', [MitraKritikSaranController::class, 'index'])->name('kritik-saran.index');
-        Route::post('/kritik-saran', [MitraKritikSaranController::class, 'store'])
-            ->middleware('throttle:10,1')
-            ->name('kritik-saran.store');
+    Route::prefix('laporan')->name('laporan')->controller(LaporanController::class)->group(function () {
+        Route::get('/', 'index');
+        Route::get('/posisi-keuangan', 'posisi')->name('.posisi');
+        Route::get('/aktivitas', 'aktivitas')->name('.aktivitas');
+        Route::get('/arus-kas', 'arusKas')->name('.arus-kas');
+        Route::get('/kinerja', 'kinerja')->name('.kinerja');
+        Route::get('/calk', 'calk')->name('.calk');
+        Route::get('/kolektibilitas', 'kolektibilitas')->name('.kolektibilitas');
     });
+});
 
-    /*
-    |--------------------------------------------------------------------------
-    | Portal Unit TJSL
-    |--------------------------------------------------------------------------
-    */
-    Route::prefix('tjsl')->name('tjsl.')->group(function () use ($ops, $akt, $mgr, $adm) {
+// Lihat data master dan transaksi: Staf Operasional, Staf Akuntansi
+Route::middleware("akses:{$ops},{$akt}")->group(function () {
+    Route::get('/mitra-binaan', [MitraBinaanController::class, 'index'])->name('mitra');
+    Route::get('/proposal', [ProposalController::class, 'index'])->name('proposal');
+    Route::get('/survei', [SurveiController::class, 'index'])->name('survei');
+    Route::get('/kontrak', [KontrakController::class, 'index'])->name('kontrak');
+    Route::get('/jaminan', [JaminanController::class, 'index'])->name('jaminan');
+    Route::get('/cicilan', [CicilanController::class, 'index'])->name('cicilan');
+    Route::get('/cicilan/rincian', [CicilanController::class, 'rincian'])->name('cicilan.rincian');
+    Route::get('/akun', [AkunController::class, 'index'])->name('akun');
+    Route::get('/penyaluran', [PenyaluranController::class, 'index'])->name('penyaluran');
+    Route::get('/verifikasi', [VerifikasiController::class, 'index'])->name('verifikasi');
+    Route::get('/verifikasi/{konfirmasi}/bukti', [VerifikasiController::class, 'bukti'])->name('verifikasi.bukti');
+    Route::get('/kolektibilitas', [KolektibilitasController::class, 'index'])->name('kolektibilitas');
+    Route::get('/tagihan', [TagihanController::class, 'index'])->name('tagihan');
+    Route::get('/penyisihan', [PenyisihanController::class, 'index'])->name('penyisihan');
+    Route::get('/penyisihan/kertas-kerja', [PenyisihanController::class, 'kertasKerja'])->name('penyisihan.kertas-kerja');
+    Route::get('/tagihan/{surat}/cetak', [TagihanController::class, 'cetak'])->name('tagihan.cetak');
+});
 
-        Route::middleware(RoleMiddleware::using([$ops, $akt, $mgr, $adm]))->group(function () {
-            Route::get('/dashboard', DashboardController::class)->name('dashboard');
+// Entry oleh Staf Operasional
+Route::middleware("akses:{$ops}")->group(function () {
+    Route::get('/mitra-binaan/tambah', [MitraBinaanController::class, 'tambah'])->name('mitra.tambah');
+    Route::get('/mitra-binaan/{kontrak}/ubah', [MitraBinaanController::class, 'ubahForm'])->name('mitra.edit');
+    Route::get('/proposal/tambah', [ProposalController::class, 'tambah'])->name('proposal.tambah');
+    Route::get('/survei/tambah', [SurveiController::class, 'tambah'])->name('survei.tambah');
+    Route::get('/kontrak/{kontrak}/ubah', [KontrakController::class, 'ubahForm'])->name('kontrak.edit');
+    Route::get('/jaminan/tambah', [JaminanController::class, 'tambah'])->name('jaminan.tambah');
+    Route::get('/tagihan/{kontrak}/catat', [TagihanController::class, 'formCatat'])->name('tagihan.form');
+    Route::get('/kritik-saran/{kritik}/tanggapi', [KritikSaranController::class, 'formTanggapi'])->name('kritik-saran.form');
+    Route::post('/mitra-binaan', [MitraBinaanController::class, 'simpan'])->name('mitra.simpan');
+    Route::put('/mitra-binaan/{kontrak}', [MitraBinaanController::class, 'ubah'])->name('mitra.ubah');
+    Route::post('/proposal', [ProposalController::class, 'simpan'])->name('proposal.simpan');
+    Route::post('/survei', [SurveiController::class, 'simpan'])->name('survei.simpan');
+    Route::put('/kontrak/{kontrak}', [KontrakController::class, 'ubah'])->name('kontrak.ubah');
+    Route::post('/jaminan', [JaminanController::class, 'simpan'])->name('jaminan.simpan');
+    Route::put('/jaminan/{jaminan}/kembali', [JaminanController::class, 'kembalikan'])->name('jaminan.kembali');
+    Route::post('/verifikasi/{konfirmasi}/terima', [VerifikasiController::class, 'terima'])->name('verifikasi.terima');
+    Route::post('/verifikasi/{konfirmasi}/tolak', [VerifikasiController::class, 'tolak'])->name('verifikasi.tolak');
+    Route::put('/kritik-saran/{kritik}', [KritikSaranController::class, 'tanggapi'])->name('kritik-saran.tanggapi');
+    Route::post('/tagihan/catat', [TagihanController::class, 'catat'])->name('tagihan.catat');
+    Route::post('/tagihan/surat', [TagihanController::class, 'terbitkan'])->name('tagihan.surat');
+});
 
-            Route::get('/notifikasi/ringkas', [NotifikasiController::class, 'ringkas'])->name('notifikasi.ringkas');
-            Route::post('/notifikasi/baca-semua', [NotifikasiController::class, 'bacaSemua'])->name('notifikasi.baca-semua');
-            Route::post('/notifikasi/{notifikasi}/baca', [NotifikasiController::class, 'baca'])->name('notifikasi.baca');
-        });
+// Akun login Mitra Binaan: Staf Operasional dan Admin
+Route::middleware("akses:{$ops},{$adm}")->group(function () {
+    Route::post('/akun-mitra/semua', [AkunMitraController::class, 'buatSemua'])->name('akun-mitra.semua');
+    Route::post('/akun-mitra/{kontrak}', [AkunMitraController::class, 'buat'])->name('akun-mitra.buat');
+    Route::put('/akun-mitra/{pengguna}/reset', [AkunMitraController::class, 'reset'])->name('akun-mitra.reset');
+    Route::put('/akun-mitra/{pengguna}/status', [AkunMitraController::class, 'status'])->name('akun-mitra.status');
+});
 
-        // Lihat data (Staf Operasional, Staf Akuntansi, Manager view only)
-        Route::middleware(RoleMiddleware::using([$ops, $akt, $mgr]))->group(function () {
-            Route::get('/kartu-piutang', [TjslKartuPiutangController::class, 'index'])->name('kartu-piutang.index');
-            Route::get('/kartu-piutang/{kontrak}', [TjslKartuPiutangController::class, 'show'])->name('kartu-piutang.show');
 
-            Route::get('/angsuran', [AngsuranController::class, 'index'])->name('angsuran.index');
-            Route::get('/kolektibilitas', [KolektibilitasController::class, 'index'])->name('kolektibilitas.index');
-            Route::get('/penyaluran', [PenyaluranController::class, 'index'])->name('penyaluran.index');
-            Route::get('/surat-tagih', [SuratTagihController::class, 'index'])->name('surat-tagih.index');
-            Route::get('/verifikasi', [VerifikasiKonfirmasiController::class, 'index'])->name('verifikasi.index');
-            Route::get('/verifikasi/{konfirmasi}', [VerifikasiKonfirmasiController::class, 'show'])->name('verifikasi.show');
-        });
+// Entry cicilan, penyaluran, dan jurnal (input sendiri + generate): Staf Operasional dan Staf Akuntansi
+Route::middleware("akses:{$ops},{$akt}")->group(function () {
+    Route::get('/cicilan/tambah', [CicilanController::class, 'tambah'])->name('cicilan.tambah');
+    Route::get('/penyisihan/tambah', [PenyisihanController::class, 'tambah'])->name('penyisihan.tambah');
+    Route::post('/penyisihan', [PenyisihanController::class, 'simpan'])->name('penyisihan.simpan');
+    Route::get('/penyaluran/tambah', [PenyaluranController::class, 'tambah'])->name('penyaluran.tambah');
+    Route::get('/jurnal/tambah', [JurnalController::class, 'tambah'])->name('jurnal.tambah');
+    Route::get('/akun/tambah', [AkunController::class, 'tambah'])->name('akun.tambah');
+    Route::get('/akun/{akun}/ubah', [AkunController::class, 'ubahForm'])->name('akun.edit');
+    Route::post('/cicilan', [CicilanController::class, 'simpan'])->name('cicilan.simpan');
+    Route::post('/penyaluran', [PenyaluranController::class, 'simpan'])->name('penyaluran.simpan');
+    Route::post('/jurnal', [JurnalController::class, 'simpan'])->name('jurnal.simpan');
+    Route::post('/akun', [AkunController::class, 'simpan'])->name('akun.simpan');
+});
 
-        // Staf Operasional
-        Route::middleware(RoleMiddleware::using($ops))->group(function () {
-            Route::post('/verifikasi/{konfirmasi}/terima', [VerifikasiKonfirmasiController::class, 'terima'])->name('verifikasi.terima');
-            Route::post('/verifikasi/{konfirmasi}/tolak', [VerifikasiKonfirmasiController::class, 'tolak'])->name('verifikasi.tolak');
+// Daftar akun: Staf Akuntansi
+Route::middleware("akses:{$akt}")->group(function () {
+});
 
-            Route::get('/angsuran/manual', [AngsuranController::class, 'create'])->name('angsuran.create');
-            Route::post('/angsuran/manual', [AngsuranController::class, 'store'])->name('angsuran.store');
-
-            Route::post('/surat-tagih', [SuratTagihController::class, 'store'])->name('surat-tagih.store');
-
-            Route::get('/kritik-saran', [TjslKritikSaranController::class, 'index'])->name('kritik-saran.index');
-            Route::put('/kritik-saran/{kritikSaran}', [TjslKritikSaranController::class, 'tanggapi'])->name('kritik-saran.tanggapi');
-        });
-
-        // Staf Akuntansi
-        Route::middleware(RoleMiddleware::using($akt))->group(function () {
-            Route::get('/penyaluran/buat', [PenyaluranController::class, 'create'])->name('penyaluran.create');
-            Route::post('/penyaluran', [PenyaluranController::class, 'store'])->name('penyaluran.store');
-
-            Route::post('/kolektibilitas/hitung', [KolektibilitasController::class, 'hitung'])->name('kolektibilitas.hitung');
-            Route::put('/kolektibilitas/{kolektibilitas}', [KolektibilitasController::class, 'tetapkan'])->name('kolektibilitas.tetapkan');
-        });
-
-        // Manager: penilaian kelayakan (PRD Temuan 8, menunggu keputusan pengguna)
-        Route::middleware(RoleMiddleware::using($mgr))->group(function () {
-            Route::get('/kelayakan', [PenilaianKelayakanController::class, 'index'])->name('kelayakan.index');
-            Route::put('/kelayakan/{proposal}', [PenilaianKelayakanController::class, 'store'])->name('kelayakan.store');
-        });
-    });
+// Pengguna Tim TJSL: Admin
+Route::middleware("akses:{$adm}")->group(function () {
+    Route::get('/pengguna', [PenggunaController::class, 'index'])->name('pengguna');
+    Route::get('/pengguna/tambah', [PenggunaController::class, 'tambah'])->name('pengguna.tambah');
+    Route::post('/pengguna', [PenggunaController::class, 'simpan'])->name('pengguna.simpan');
+    Route::put('/pengguna/{pengguna}/status', [PenggunaController::class, 'ubahStatus'])->name('pengguna.status');
+    Route::put('/pengguna/{pengguna}/reset', [PenggunaController::class, 'resetSandi'])->name('pengguna.reset');
 });

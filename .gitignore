@@ -22,3 +22,7 @@
 Homestead.json
 Homestead.yaml
 Thumbs.db
+
+# Arsip zip lama (tidak ikut ke GitHub)
+*.zip
+/storage/*.tgz

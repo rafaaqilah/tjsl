@@ -1,0 +1,41 @@
+@props(['name', 'label', 'jenis' => 'text', 'value' => null, 'opsi' => [], 'kosong' => '— Pilih —', 'hint' => null, 'wajib' => false, 'baris' => 3])
+{{-- Satu komponen untuk input, select, dan textarea. jenis: text|date|month|number|password|file|uang|select|textarea --}}
+@php
+    $id = $attributes->get('id', 'f-'.str_replace(['.', '[', ']'], '-', $name));
+    $kunci = str_replace(['[', ']'], ['.', ''], $name);
+    $galat = $errors->first($kunci);
+    $isi = old($kunci, $value);
+    $kelas = 'block w-full rounded-xl border-0 bg-isian px-3.5 text-sm text-slate-800 shadow-sm ring-1 ring-inset placeholder:text-slate-400 focus:ring-2 focus:ring-inset focus:ring-navy-600 '
+        .($galat ? 'ring-inti-500' : 'ring-slate-300');
+@endphp
+<div {{ $attributes->only('class') }}>
+    <label for="{{ $id }}" class="mb-1.5 block text-sm font-medium text-slate-700">{{ $label }} @if ($wajib)<span class="text-inti-600">*</span>@endif</label>
+    @if ($jenis === 'select')
+        <select id="{{ $id }}" name="{{ $name }}" @required($wajib) {{ $attributes->except(['class', 'id']) }} class="{{ $kelas }} min-h-11">
+            @if ($kosong !== false)<option value="">{{ $kosong }}</option>@endif
+            @foreach ($opsi as $nilai => $teks)
+                @if (is_array($teks))
+                    <optgroup label="{{ $nilai }}">
+                        @foreach ($teks as $n => $t)
+                            <option value="{{ is_int($n) ? $t : $n }}" @selected((string) $isi === (string) (is_int($n) ? $t : $n))>{{ $t }}</option>
+                        @endforeach
+                    </optgroup>
+                @else
+                    <option value="{{ $nilai }}" @selected((string) $isi === (string) $nilai)>{{ $teks }}</option>
+                @endif
+            @endforeach
+        </select>
+    @elseif ($jenis === 'textarea')
+        <textarea id="{{ $id }}" name="{{ $name }}" rows="{{ $baris }}" @required($wajib) {{ $attributes->except(['class', 'id']) }} class="{{ $kelas }} py-2.5">{{ $isi }}</textarea>
+    @else
+        <input id="{{ $id }}" name="{{ $name }}" type="{{ $jenis === 'uang' ? 'text' : $jenis }}" @required($wajib)
+               @if ($jenis === 'uang') inputmode="decimal" placeholder="0" @endif
+               @if (! in_array($jenis, ['password', 'file'], true)) value="{{ $jenis === 'uang' && is_numeric($isi) ? \App\Support\Fungsi::angka($isi) : $isi }}" @endif
+               {{ $attributes->except(['class', 'id']) }} class="{{ $kelas }} min-h-11 {{ $jenis === 'uang' ? 'text-right tabular-nums' : '' }} {{ $jenis === 'file' ? 'py-2 file:mr-3 file:rounded-lg file:border-0 file:bg-navy-50 file:px-3 file:py-1.5 file:text-navy-700' : '' }}">
+    @endif
+    @if ($galat)
+        <p class="mt-1.5 text-xs text-inti-600">{{ $galat }}</p>
+    @elseif ($hint)
+        <p class="mt-1.5 text-xs text-slate-500">{{ $hint }}</p>
+    @endif
+</div>

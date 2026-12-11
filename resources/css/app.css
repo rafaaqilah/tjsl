@@ -1,11 +1,155 @@
 @import 'tailwindcss';
+@import '@fontsource-variable/plus-jakarta-sans';
 
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
 @source '../../storage/framework/views/*.php';
 @source '../**/*.blade.php';
 @source '../**/*.js';
+@source '../../app/Support/**/*.php';
+@source '../../app/Http/Controllers/**/*.php';
 
+/*
+|--------------------------------------------------------------------------
+| SI TJSL — Corporate Finance Dashboard Design System
+|--------------------------------------------------------------------------
+| Navy  #172B66 : sidebar, tombol utama, judul
+| Merah #DC2626 : aksen INTI, status mendesak (Macet, Ditolak, badge notifikasi)
+| Latar #F3F5F9 : latar halaman; kartu putih bersudut besar
+| Font  : Plus Jakarta Sans (disimpan lokal lewat @fontsource, tanpa CDN)
+*/
 @theme {
-    --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
-        'Segoe UI Symbol', 'Noto Color Emoji';
+    --font-sans: 'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji';
+
+    --color-navy-50: #eef1f8;
+    --color-navy-100: #d9dff0;
+    --color-navy-200: #b4c0e0;
+    --color-navy-300: #8396c8;
+    --color-navy-400: #5670ae;
+    --color-navy-500: #3a5494;
+    --color-navy-600: #2a417f;
+    --color-navy-700: #1f3572;
+    --color-navy-800: #172b66;
+    --color-navy-900: #10204d;
+    --color-navy-950: #0a1533;
+
+    --color-inti-50: #fef2f2;
+    --color-inti-100: #fee2e2;
+    --color-inti-200: #fecaca;
+    --color-inti-500: #ef4444;
+    --color-inti-600: #dc2626;
+    --color-inti-700: #b91c1c;
+
+    --color-latar: #e9edf3;
+    /* Pengganti putih: kartu dan isian sedikit redup supaya tidak terlalu kontras */
+    --color-kertas: #f7f9fc;
+    --color-isian: #fcfdfe;
+}
+
+@layer base {
+    html {
+        -webkit-font-smoothing: antialiased;
+    }
+
+    body {
+        @apply bg-latar text-slate-800;
+    }
+
+    input:not([type='checkbox']):not([type='radio']):not([type='file']),
+    select,
+    textarea {
+        background-color: var(--color-isian);
+    }
+
+    [x-cloak] {
+        display: none !important;
+    }
+
+    table.tabel-angka td.angka,
+    table.tabel-angka th.angka {
+        @apply text-right tabular-nums whitespace-nowrap;
+    }
+}
+
+/* Cetak laporan: kertas A4, tanpa bayangan kartu, warna latar tetap dicetak */
+@page {
+    size: A4;
+    margin: 14mm 12mm;
+}
+
+@media print {
+    .bg-kertas, .bg-isian, .bg-latar {
+        background-color: #fff !important;
+    }
+
+    html {
+        font-size: 12px;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+    }
+
+    section.rounded-3xl {
+        box-shadow: none !important;
+        border-radius: 0 !important;
+    }
+
+    table.tabel-angka tr {
+        break-inside: avoid;
+    }
+}
+
+/* Tabel standar SI TJSL: <table class="tabel"> ; kolom angka diberi kelas "angka" */
+@layer components {
+    .tabel {
+        @apply min-w-full text-sm;
+    }
+    .tabel thead th {
+        @apply bg-slate-50 px-3 py-2.5 text-left text-[11px] font-semibold uppercase tracking-wide text-slate-500;
+    }
+    .tabel td {
+        @apply border-t border-slate-100 px-3 py-2.5 align-top;
+    }
+    .tabel tbody tr:hover {
+        @apply bg-slate-50/60;
+    }
+    .tabel .angka {
+        @apply text-right tabular-nums whitespace-nowrap;
+    }
+    .tabel-rapat td, .tabel-rapat thead th {
+        @apply px-2 py-1.5 text-xs;
+    }
+    .tautan {
+        @apply font-semibold text-navy-700 hover:underline;
+    }
+}
+
+/* Laporan bergaya Laporan Manajemen Program TJSL */
+@layer components {
+    .tabel-laporan td, .tabel-laporan thead th {
+        @apply py-1.5;
+    }
+    .tabel-laporan .baris-judul td {
+        @apply bg-navy-50 font-bold uppercase text-navy-800;
+    }
+    .tabel-laporan .baris-subjudul td {
+        @apply font-semibold text-slate-700;
+    }
+    .tabel-laporan .baris-jumlah td {
+        @apply bg-slate-50 font-semibold;
+    }
+    .tabel-laporan .baris-total td {
+        @apply border-t-2 border-navy-800 font-bold text-navy-800;
+    }
+    .halaman-laporan {
+        @apply rounded-3xl bg-kertas p-6 shadow-sm ring-1 ring-slate-200/70 print:break-before-page print:rounded-none print:p-0 print:shadow-none print:ring-0;
+    }
+}
+
+/* Neraca saldo: tanpa garis, baris belang lembut agar angka mudah diikuti */
+@layer components {
+    .neraca-saldo tbody tr.belang td {
+        @apply bg-slate-100/60;
+    }
+    .neraca-saldo tbody tr.baris:hover td {
+        @apply bg-navy-50;
+    }
 }

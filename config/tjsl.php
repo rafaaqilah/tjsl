@@ -2,88 +2,106 @@
 
 /*
 |--------------------------------------------------------------------------
-| Konfigurasi Bisnis SI TJSL
+| Pengaturan SI TJSL
 |--------------------------------------------------------------------------
-|
-| Semua nilai bertanda [ISI] adalah placeholder yang WAJIB diganti oleh
-| Unit TJSL PT INTI sebelum aplikasi dipakai untuk data nyata.
-| Nilai bertanda ILUSTRASI hanya dipakai agar seeder dan pengujian berjalan.
-|
+| Nilai bertanda [ISI] wajib dicek Unit TJSL sebelum dipakai untuk data nyata.
 */
 
 return [
 
+    // Bank penyaluran dan penerimaan BRIVA (penyaluran PUMK melalui BRI)
+    'bank_utama' => '1-103',
+
     /*
-    | Perhitungan jasa pinjaman (PRD Temuan 12).
-    | 'flat'  : jasa = pinjaman x persen_jasa/100 x (lama_angsuran/12), dibagi rata per bulan.
-    | basis_persen_jasa 'tahunan' berarti persen_jasa pada kontrak adalah persen per tahun.
-    | [ISI: konfirmasi metode jasa, basis persen, dan aturan pembulatan resmi]
+    | Akun yang dipakai jurnal otomatis. Nama akun mengikuti Laporan Manajemen Program
+    | TJSL Mei 2023; kode akun masih ILUSTRASI. [ISI: kode akun resmi]
     */
-    'jasa' => [
-        'metode' => env('TJSL_METODE_JASA', 'flat'),
-        'basis_persen_jasa' => env('TJSL_BASIS_PERSEN_JASA', 'tahunan'),
+    'akun' => [
+        'kas' => '1-101',
+        'bank_mandiri' => '1-102',
+        'bank_bri' => '1-103',
+        'piutang' => '1-201',
+        'penyisihan_piutang' => '1-202',
+        'piutang_bermasalah' => '1-401',
+        'penyisihan_bermasalah' => '1-402',
+        'lebih_bayar' => '2-101',
+        'belum_teridentifikasi' => '2-102',
+        'pendapatan_jasa' => '4-101',
+        'jasa_giro' => '4-102',
+        'pendapatan_lain' => '4-103',
+        'inventaris' => '1-301',
+        'aset_neto_tidak_terikat' => '3-102',
+        'dana_pembinaan' => '5-101',
+        'dana_bina_lingkungan' => '5-102',
+        'beban_administrasi' => '5-103',
+        'beban_pemeliharaan' => '5-105',
+        'beban_penyisihan' => '5-106',
     ],
 
     /*
-    | Pemetaan akun untuk jurnal otomatis (PRD Temuan 5, DEP-03).
-    | Kode di bawah ILUSTRASI dan harus sama dengan kolom coa.kode_rekening.
-    | [ISI: kode COA resmi Unit TJSL per jenis transaksi]
+    | Skor kinerja (persen minimal => skor). Sesuai Laporan Manajemen Mei 2023:
+    | kolektibilitas 61,72% = skor 2, efektivitas 28,09% = skor 0, target 100% = skor 3.
+    | [ISI: konfirmasi tabel skor resmi]
     */
-    'coa' => [
-        'bank_penyaluran' => env('TJSL_COA_BANK_PENYALURAN', '1-102'),
-        'bank_virtual_account' => env('TJSL_COA_BANK_VA', '1-103'),
-        'piutang_mitra_binaan' => env('TJSL_COA_PIUTANG_MB', '1-201'),
-        'pendapatan_jasa' => env('TJSL_COA_PENDAPATAN_JASA', '4-101'),
-        'titipan_lebih_bayar' => env('TJSL_COA_TITIPAN_LEBIH_BAYAR', '2-101'),
-    ],
+    'skor_kolektibilitas' => [70 => 3, 40 => 2, 10 => 1, 0 => 0],
+    'skor_efektivitas' => [90 => 3, 85 => 2, 80 => 1, 0 => 0],
+
+    // Target RKA penyaluran per tahun (Rp). [ISI: angka RKA resmi; kosong = ditampilkan [ISI]]
+    'rka_penyaluran' => [],
+
+    // Penandatangan laporan dan surat tagih. [ISI: nama dan NIP pejabat]
+    'penandatangan' => ['jabatan' => 'Manager TJSL', 'nama' => '[ISI: nama Manager TJSL]', 'nip' => '[ISI: NIP]'],
 
     /*
-    | Penomoran bukti jurnal. Format: PREFIX-YYYYMM-#### (ILUSTRASI).
+    | Penagihan menurut jumlah angsuran tertunggak: kurang dari 3 bulan WhatsApp/telepon,
+    | 3 s.d. 6 bulan surat tagih, lebih dari 6 bulan kunjungan langsung.
     */
-    'nomor_bukti' => [
-        'penyaluran' => 'BKK',
-        'angsuran' => 'BKM',
-        'manual' => 'BM',
-        'panjang_urut' => 4,
-    ],
+    'penagihan' => ['surat_mulai_bulan' => 3, 'kunjungan_lebih_dari_bulan' => 6],
+
+    'bank_pengirim' => ['BRI', 'Mandiri', 'BNI', 'BCA', 'BSI', 'BJB', 'Lainnya'],
+
+    // Pilihan rekening penerimaan cicilan
+    'rekening_penerimaan' => ['1-103' => 'Bank BRI (BRIVA)', '1-102' => 'Bank Mandiri', '1-101' => 'Kas'],
 
     /*
-    | Kriteria kolektibilitas berdasarkan hari keterlambatan jadwal tertua yang belum lunas
-    | (PRD Temuan 7, DEP-05). Batas di bawah ILUSTRASI.
-    | [ISI: kriteria resmi sesuai Permen BUMN PER-1/MBU/03/2023 atau kebijakan internal]
+    | Kolektibilitas menurut hari keterlambatan angsuran tertua yang belum dibayar.
+    | Batas di bawah sesuai sebaran pada Laporan Manajemen Mei 2023
+    | (Lancar s.d. 30 hari, Kurang Lancar s.d. 180, Diragukan s.d. 270, lebih dari itu Macet).
+    | Bobot dipakai untuk Tingkat Pengembalian Pinjaman (100%, 75%, 25%, 0%).
     */
     'kolektibilitas' => [
-        'lancar_maks_hari' => (int) env('TJSL_KOLEK_LANCAR_MAKS_HARI', 30),
-        'kurang_lancar_maks_hari' => (int) env('TJSL_KOLEK_KURANG_LANCAR_MAKS_HARI', 90),
-        'diragukan_maks_hari' => (int) env('TJSL_KOLEK_DIRAGUKAN_MAKS_HARI', 180),
+        'Lancar' => ['sampai_hari' => 30, 'bobot' => 100],
+        'Kurang Lancar' => ['sampai_hari' => 180, 'bobot' => 75],
+        'Diragukan' => ['sampai_hari' => 270, 'bobot' => 25],
+        'Macet' => ['sampai_hari' => null, 'bobot' => 0],
     ],
 
-    /*
-    | Tindakan penagihan menurut jumlah jadwal tertunggak (fakta dari konteks):
-    | < 3 bulan telepon, 3 s.d. 6 bulan surat peringatan, > 6 bulan kunjungan.
-    | Satuan "bulan" = jumlah jadwal jatuh tempo yang belum lunas.
-    | [ISI: konfirmasi satuan bulan dan perlakuan batas tepat 3 dan 6 bulan]
-    */
-    'penagihan' => [
-        'surat_mulai_bulan' => 3,
-        'kunjungan_lebih_dari_bulan' => 6,
+    'sektor' => ['Industri', 'Perdagangan', 'Pertanian', 'Perkebunan', 'Perikanan', 'Peternakan', 'Jasa', 'Lain-lain'],
+
+    // Wilayah kerja: Banten, Jawa Barat, Jawa Tengah. [ISI: tambah atau kurangi kabupaten/kota]
+    'wilayah' => [
+        'Banten' => [
+            'Kab. Serang', 'Kota Serang', 'Kota Cilegon', 'Kab. Pandeglang', 'Kab. Lebak',
+            'Kab. Tangerang', 'Kota Tangerang', 'Kota Tangerang Selatan',
+        ],
+        'Jawa Barat' => [
+            'Kota Bandung', 'Kab. Bandung', 'Kab. Bandung Barat', 'Kota Cimahi', 'Kab. Sumedang',
+            'Kab. Subang', 'Kab. Majalengka', 'Kab. Sukabumi', 'Kab. Indramayu', 'Kab. Cirebon',
+            'Kab. Ciamis', 'Kab. Garut', 'Kab. Tasikmalaya', 'Kab. Cianjur', 'Kab. Kuningan',
+        ],
+        'Jawa Tengah' => [
+            'Kab. Brebes', 'Kab. Tegal', 'Kota Tegal', 'Kab. Cilacap', 'Kab. Banyumas',
+            'Kota Semarang', 'Kab. Semarang', 'Kota Surakarta', 'Kab. Pekalongan',
+        ],
     ],
 
-    /*
-    | Bukti pembayaran (keputusan tetap): jpg/png/pdf, maks. 2 MB, di luar folder publik.
-    */
-    'bukti_pembayaran' => [
+    // Bukti pembayaran mitra: jpg/png/pdf, maks. 2 MB, disimpan di luar folder public
+    'bukti' => [
         'disk' => 'bukti',
-        'mimes' => ['jpg', 'jpeg', 'png', 'pdf'],
-        'mimetypes' => ['image/jpeg', 'image/png', 'application/pdf'],
+        'mimes' => 'jpg,jpeg,png,pdf',
         'maks_kb' => 2048,
     ],
 
-    /*
-    | Notifikasi (keputusan tetap): badge + polling, tanpa WebSocket.
-    */
-    'notifikasi' => [
-        'interval_polling_detik' => (int) env('TJSL_POLLING_DETIK', 20),
-    ],
-
+    // Selang waktu pemeriksaan badge notifikasi (detik)
+    'polling_detik' => 20,
 ];
