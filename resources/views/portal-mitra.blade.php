@@ -185,7 +185,7 @@
                             <input type="file" name="bukti" accept=".jpg,.jpeg,.png,.pdf" required class="sr-only" x-on:change="namaFile = $event.target.files[0]?.name ?? ''">
                             <span class="rounded-lg bg-kertas px-3 py-1.5 text-xs font-semibold ring-1 ring-slate-300">Pilih file</span>
                         </label>
-                        @error('bukti')<p class="mt-1.5 text-xs text-inti-600">{{ $message }}</p>@enderror
+                        @error('bukti')<p class="pesan-galat" data-galat-server>{{ $message }}</p>@enderror
                     </div>
                     <x-field name="catatan" label="Catatan (opsional)" jenis="textarea" baris="3" class="md:col-span-2" />
                     <div class="flex gap-3 md:col-span-2">

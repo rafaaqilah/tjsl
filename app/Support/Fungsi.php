@@ -573,6 +573,65 @@ class Fungsi
         });
     }
 
+    /**
+     * Ubah cicilan yang sudah tersimpan (koreksi salah catat). Jurnal angsuran yang sama diperbarui:
+     * nomor bukti tetap, baris jurnalnya dihitung ulang sehingga kartu piutang, buku besar,
+     * neraca saldo, dan laporan ikut berubah. Cicilan lama dikeluarkan dulu dari perhitungan saldo.
+     */
+    public static function ubahCicilan(
+        Jurnal $jurnal,
+        Kontrak $kontrak,
+        string $tanggal,
+        int $jumlah,
+        ?string $keterangan,
+        ?string $referensi,
+        ?array $bagianManual = null,
+    ): Jurnal {
+        if ($jurnal->jenis !== 'Angsuran') {
+            throw ValidationException::withMessages(['no_kontrak' => 'Jurnal ini bukan jurnal cicilan.']);
+        }
+        if ($jumlah <= 0) {
+            throw ValidationException::withMessages(['jumlah' => 'Jumlah cicilan harus lebih dari nol.']);
+        }
+
+        return DB::transaction(function () use ($jurnal, $kontrak, $tanggal, $jumlah, $keterangan, $referensi, $bagianManual) {
+            Kontrak::query()->whereIn('no_kontrak', array_filter([$kontrak->no_kontrak, $jurnal->no_kontrak]))->lockForUpdate()->get();
+            $jurnal = Jurnal::query()->lockForUpdate()->findOrFail($jurnal->id);
+            $rekening = $jurnal->detail()->where('debet', '>', 0)->value('kode_akun') ?? config('tjsl.bank_utama');
+
+            // Keluarkan cicilan lama dari perhitungan; bila validasi gagal, transaksi dibatalkan dan data lama kembali
+            $jurnal->detail()->delete();
+
+            $posisi = self::posisi($kontrak, $tanggal);
+            if (! $posisi['disalurkan']) {
+                throw ValidationException::withMessages(['no_kontrak' => "Kontrak {$kontrak->no_kontrak} belum disalurkan."]);
+            }
+            $bagian = $bagianManual ?? self::bagiCicilan($kontrak, $jumlah, $tanggal);
+            if ($bagian['pokok'] + $bagian['jasa'] + $bagian['lebih'] !== $jumlah) {
+                throw ValidationException::withMessages(['jumlah' => 'Pokok + jasa + kelebihan harus sama dengan jumlah cicilan.']);
+            }
+            if ($bagian['pokok'] > $posisi['saldo_pokok']) {
+                throw ValidationException::withMessages(['pokok' => 'Pokok melebihi saldo pokok '.self::rupiah($posisi['saldo_pokok']).'.']);
+            }
+
+            $jurnal->update([
+                'tanggal' => $tanggal,
+                'no_kontrak' => $kontrak->no_kontrak,
+                'keterangan' => $keterangan ?: "Cicilan {$kontrak->no_kontrak} a.n. {$kontrak->nama_mitra}",
+                'referensi' => $referensi,
+            ]);
+
+            $akun = config('tjsl.akun');
+            foreach ([[$rekening, $jumlah, 0], [$akun['piutang'], 0, $bagian['pokok']], [$akun['pendapatan_jasa'], 0, $bagian['jasa']], [$akun['lebih_bayar'], 0, $bagian['lebih']]] as [$kode, $debet, $kredit]) {
+                if ($debet !== 0 || $kredit !== 0) {
+                    $jurnal->detail()->create(['kode_akun' => $kode, 'debet' => self::desimal($debet), 'kredit' => self::desimal($kredit)]);
+                }
+            }
+
+            return $jurnal->fresh(['detail', 'kontrak']);
+        });
+    }
+
     /** Catat penyaluran pinjaman (sekali per kontrak). */
     public static function catatPenyaluran(Kontrak $kontrak, string $tanggal, string $rekening, ?User $pengguna): Jurnal
     {
@@ -1434,12 +1493,12 @@ class Fungsi
             ['Kontrak', 'kontrak', 'kontrak'],
             ['Jaminan', 'jaminan', 'kunci'],
             ['Penyaluran Dana', 'penyaluran', 'kirim'],
-            ['Entry Cicilan', 'cicilan', 'uang'],
             ['Akun Mitra Binaan', 'akun-mitra', 'kunci'],
             ['Daftar Akun (COA)', 'akun', 'daftar'],
         ]));
 
         $menu['Transaksi'] = [
+            ['Entry Cicilan', 'cicilan', 'uang'],
             ['Verifikasi Konfirmasi', 'verifikasi', 'centang'],
             ['Rekap Penerimaan', 'rekap-penerimaan', 'uang'],
             ['Kolektibilitas', 'kolektibilitas', 'grafik'],
@@ -1447,9 +1506,10 @@ class Fungsi
             ['Penyisihan Piutang', 'penyisihan', 'timbangan'],
         ];
 
-        $menu['Kritik & Saran'] = [['Kritik & Saran', 'kritik-saran', 'pesan']];
-
         $menu['Laporan'] = $laporan;
+
+        // Kritik & Saran selalu paling bawah, tepat di bawah kelompok Laporan
+        $menu['Kritik & Saran'] = [['Kritik & Saran', 'kritik-saran', 'pesan']];
 
         return $menu;
     }

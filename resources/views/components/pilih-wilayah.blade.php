@@ -13,7 +13,7 @@
             <option value="">{{ $kosong }}</option>
             @foreach (array_keys($wilayah) as $p)<option value="{{ $p }}" @selected($awalProvinsi === $p)>{{ $p }}</option>@endforeach
         </select>
-        @error('provinsi')<p class="mt-1.5 text-xs text-inti-600">{{ $message }}</p>@enderror
+        @error('provinsi')<p class="pesan-galat" data-galat-server>{{ $message }}</p>@enderror
     </div>
     <div>
         <label for="f-kabupaten" class="mb-1.5 block text-sm font-medium text-slate-700">Kabupaten/kota @if ($wajib)<span class="text-inti-600">*</span>@endif</label>
@@ -22,6 +22,6 @@
             <option value="">{{ $kosong }}</option>
             <template x-for="k in (wilayah[provinsi] ?? [])" :key="k"><option :value="k" x-text="k" :selected="k === kabupaten"></option></template>
         </select>
-        @error('kabupaten')<p class="mt-1.5 text-xs text-inti-600">{{ $message }}</p>@enderror
+        @error('kabupaten')<p class="pesan-galat" data-galat-server>{{ $message }}</p>@enderror
     </div>
 </div>

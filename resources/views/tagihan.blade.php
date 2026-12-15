@@ -134,8 +134,6 @@
                         $log = $terakhir[$k->no_kontrak] ?? collect();
                         $terakhirKontak = $log->whereIn('cara', ['WhatsApp', 'Telepon', 'Kunjungan'])->first();
                         $suratTerakhir = $log->where('cara', 'Surat')->first();
-                        $nomorWa = preg_replace('/^0/', '62', preg_replace('/\D/', '', (string) $k->no_telp));
-                        $pesanWa = "Yth. {$k->nama_mitra}, angsuran PUMK kontrak {$k->no_kontrak} tertunggak ".Fungsi::rupiah($p['tunggakan'])." ({$p['bulan_tunggak']} bulan). Mohon dibayar melalui BRIVA {$k->no_briva}. Terima kasih. - Unit TJSL PT INTI";
                     @endphp
                     <div class="grid gap-4 px-6 py-4 xl:grid-cols-[1.3fr_1fr_1.4fr]">
                         <div>
@@ -161,9 +159,6 @@
                             </p>
                         </div>
                         <div class="flex flex-wrap content-start items-start gap-2">
-                            @if ($k->no_telp)
-                                <x-tombol :href="'https://wa.me/'.$nomorWa.'?text='.rawurlencode($pesanWa)" target="_blank" rel="noopener" varian="sukses" kecil ikon="pesan">Buka WhatsApp</x-tombol>
-                            @endif
                             @if ($ops)
                                 <x-tombol :href="route('tagihan.form', $k)" varian="sekunder" kecil ikon="ubah">Catat penagihan</x-tombol>
                                 <form method="POST" action="{{ route('tagihan.surat') }}" data-judul="Terbitkan surat tagih?" data-konfirmasi="Surat tagih bernomor akan dibuat untuk {{ $k->nama_mitra }} ({{ $k->no_kontrak }})." data-tombol="Ya, terbitkan" x-data="{ kirim: false }" x-on:submit="kirim = true">@csrf

@@ -104,7 +104,7 @@ class PenyisihanController extends Controller
         foreach ($sektorList as $sektor) {
             $sen = Fungsi::sen($data['nilai'][$sektor] ?? 0);
             if ($sen < 0) {
-                return back()->withInput()->withErrors(['nilai' => "Penyisihan sektor {$sektor} tidak boleh negatif."]);
+                return back()->withInput()->withErrors(["nilai.{$sektor}" => "Penyisihan sektor {$sektor} tidak boleh negatif."]);
             }
             if ($sen > 0) {
                 $nilaiSektor[$sektor] = $sen;

@@ -152,6 +152,8 @@ Route::middleware("akses:{$ops},{$akt}")->group(function () {
     Route::get('/akun/tambah', [AkunController::class, 'tambah'])->name('akun.tambah');
     Route::get('/akun/{akun}/ubah', [AkunController::class, 'ubahForm'])->name('akun.edit');
     Route::post('/cicilan', [CicilanController::class, 'simpan'])->name('cicilan.simpan');
+    Route::get('/cicilan/{jurnal}/ubah', [CicilanController::class, 'ubahForm'])->whereNumber('jurnal')->name('cicilan.edit');
+    Route::put('/cicilan/{jurnal}', [CicilanController::class, 'ubah'])->whereNumber('jurnal')->name('cicilan.ubah');
     Route::post('/penyaluran', [PenyaluranController::class, 'simpan'])->name('penyaluran.simpan');
     Route::post('/jurnal', [JurnalController::class, 'simpan'])->name('jurnal.simpan');
     Route::post('/akun', [AkunController::class, 'simpan'])->name('akun.simpan');

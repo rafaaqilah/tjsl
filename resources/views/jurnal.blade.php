@@ -67,6 +67,7 @@
                             </tfoot>
                         </table>
                     </div>
+                    @error('baris')<p class="pesan-galat" data-galat-server>{{ $message }}</p>@enderror
                     <div class="mt-4 flex flex-wrap items-center justify-end gap-3">
                         <span x-show="!seimbang" class="text-sm text-inti-700">Debet dan kredit belum seimbang</span>
                         <span x-show="seimbang" x-cloak class="text-sm text-emerald-700">Seimbang</span>

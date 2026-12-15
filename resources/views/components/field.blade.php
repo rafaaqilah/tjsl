@@ -11,7 +11,7 @@
 <div {{ $attributes->only('class') }}>
     <label for="{{ $id }}" class="mb-1.5 block text-sm font-medium text-slate-700">{{ $label }} @if ($wajib)<span class="text-inti-600">*</span>@endif</label>
     @if ($jenis === 'select')
-        <select id="{{ $id }}" name="{{ $name }}" @required($wajib) {{ $attributes->except(['class', 'id']) }} class="{{ $kelas }} min-h-11">
+        <select id="{{ $id }}" name="{{ $name }}" @required($wajib) {{ $attributes->except(['class', 'id']) }} @if ($galat) aria-invalid="true" @endif class="{{ $kelas }} min-h-11">
             @if ($kosong !== false)<option value="">{{ $kosong }}</option>@endif
             @foreach ($opsi as $nilai => $teks)
                 @if (is_array($teks))
@@ -26,16 +26,16 @@
             @endforeach
         </select>
     @elseif ($jenis === 'textarea')
-        <textarea id="{{ $id }}" name="{{ $name }}" rows="{{ $baris }}" @required($wajib) {{ $attributes->except(['class', 'id']) }} class="{{ $kelas }} py-2.5">{{ $isi }}</textarea>
+        <textarea id="{{ $id }}" name="{{ $name }}" rows="{{ $baris }}" @required($wajib) {{ $attributes->except(['class', 'id']) }} @if ($galat) aria-invalid="true" @endif class="{{ $kelas }} py-2.5">{{ $isi }}</textarea>
     @else
         <input id="{{ $id }}" name="{{ $name }}" type="{{ $jenis === 'uang' ? 'text' : $jenis }}" @required($wajib)
                @if ($jenis === 'uang') inputmode="decimal" placeholder="0" @endif
                @if (! in_array($jenis, ['password', 'file'], true)) value="{{ $jenis === 'uang' && is_numeric($isi) ? \App\Support\Fungsi::angka($isi) : $isi }}" @endif
-               {{ $attributes->except(['class', 'id']) }} class="{{ $kelas }} min-h-11 {{ $jenis === 'uang' ? 'text-right tabular-nums' : '' }} {{ $jenis === 'file' ? 'py-2 file:mr-3 file:rounded-lg file:border-0 file:bg-navy-50 file:px-3 file:py-1.5 file:text-navy-700' : '' }}">
+               {{ $attributes->except(['class', 'id']) }} @if ($galat) aria-invalid="true" @endif class="{{ $kelas }} min-h-11 {{ $jenis === 'uang' ? 'text-right tabular-nums' : '' }} {{ $jenis === 'file' ? 'py-2 file:mr-3 file:rounded-lg file:border-0 file:bg-navy-50 file:px-3 file:py-1.5 file:text-navy-700' : '' }}">
     @endif
     @if ($galat)
-        <p class="mt-1.5 text-xs text-inti-600">{{ $galat }}</p>
+        <p class="pesan-galat" data-galat-server>{{ $galat }}</p>
     @elseif ($hint)
-        <p class="mt-1.5 text-xs text-slate-500">{{ $hint }}</p>
+        <p class="hint-isian mt-1.5 text-xs text-slate-500">{{ $hint }}</p>
     @endif
 </div>

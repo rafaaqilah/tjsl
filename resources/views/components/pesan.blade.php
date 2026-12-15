@@ -1,4 +1,8 @@
-{{-- Pesan sukses, peringatan, galat, dan daftar kesalahan isian --}}
+{{-- Pesan sukses, peringatan, galat, dan ringkasan kesalahan isian.
+     Kesalahan per field juga ditempel di bawah field-nya (lihat resources/js/app.js). --}}
+@if ($errors->any())
+    <script>window.galatServer = {{ \Illuminate\Support\Js::from($errors->getMessages()) }};</script>
+@endif
 @foreach (['sukses' => ['emerald', 'centang'], 'peringatan' => ['amber', 'peringatan'], 'galat' => ['inti', 'peringatan']] as $kunci => [$warna, $ikon])
     @if (session($kunci))
         <div @class([

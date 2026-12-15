@@ -78,7 +78,8 @@ return [
     |
     */
 
-    'locale' => env('APP_LOCALE', 'en'),
+    // Bahasa aplikasi: Indonesia (pesan validasi di lang/id). Tidak mengikuti APP_LOCALE agar selalu Indonesia.
+    'locale' => 'id',
 
     'fallback_locale' => env('APP_FALLBACK_LOCALE', 'en'),
 
