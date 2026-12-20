@@ -24,7 +24,7 @@
     @if ($akt)<x-tombol :href="route('akun.tambah')" ikon="tambah" class="mb-6">Input akun</x-tombol>@endif
     <x-kartu rapat>
         <table class="tabel">
-            <thead><tr><th>Kode</th><th>Nama akun</th><th>Saldo normal</th><th>Status</th><th></th></tr></thead>
+            <thead><tr><th>Kode</th><th>Nama akun</th><th>Saldo normal</th><th>Status</th><th class="aksi">Aksi</th></tr></thead>
             @foreach ($daftarAkun as $golongan => $daftar)
                 <tbody>
                     <tr class="bg-slate-50/70"><td colspan="5" class="text-xs font-semibold uppercase tracking-wide text-navy-700">{{ $golongan }}</td></tr>
@@ -34,7 +34,7 @@
                             <td>{{ $a->nama }}</td>
                             <td>{{ $a->posisi === 'D' ? 'Debet' : 'Kredit' }}</td>
                             <td><x-status :nilai="$a->aktif ? 'Aktif' : 'Nonaktif'" /></td>
-                            <td class="text-right">@if ($akt)<a class="tautan text-xs" href="{{ route('akun.edit', $a) }}">Ubah</a>@endif</td>
+                            <td class="aksi">@if ($akt)<a class="tautan text-xs" href="{{ route('akun.edit', $a) }}">Ubah</a>@endif</td>
                         </tr>
                     @endforeach
                 </tbody>

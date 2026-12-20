@@ -58,6 +58,14 @@ return [
     */
     'penagihan' => ['surat_mulai_bulan' => 3, 'kunjungan_lebih_dari_bulan' => 6],
 
+    // Kontak Unit TJSL untuk Mitra Binaan (halaman login & lupa kata sandi Portal Mitra). [ISI: kontak resmi]
+    'kontak' => [
+        'telepon' => '[ISI: nomor telepon / WhatsApp Unit TJSL]',
+        'email' => '[ISI: email Unit TJSL]',
+        'alamat' => 'PT INTI (Persero), Jl. Moch. Toha No. 77, Bandung',
+        'jam' => 'Senin–Jumat, 08.00–16.00 WIB',
+    ],
+
     'bank_pengirim' => ['BRI', 'Mandiri', 'BNI', 'BCA', 'BSI', 'BJB', 'Lainnya'],
 
     // Pilihan rekening penerimaan cicilan
@@ -79,6 +87,10 @@ return [
     'sektor' => ['Industri', 'Perdagangan', 'Pertanian', 'Perkebunan', 'Perikanan', 'Peternakan', 'Jasa', 'Lain-lain'],
 
     // Wilayah kerja: Banten, Jawa Barat, Jawa Tengah. [ISI: tambah atau kurangi kabupaten/kota]
+    // Batas pinjaman per Mitra Binaan (kebijakan perusahaan; PER-1/MBU/03/2023 membolehkan s.d. Rp250 juta).
+    // Berlaku untuk nilai pengajuan, nilai disetujui, dan pinjaman kontrak baru.
+    'maks_pinjaman' => 50_000_000,
+
     'wilayah' => [
         'Banten' => [
             'Kab. Serang', 'Kota Serang', 'Kota Cilegon', 'Kab. Pandeglang', 'Kab. Lebak',

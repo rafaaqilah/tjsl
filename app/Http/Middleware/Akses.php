@@ -17,15 +17,21 @@ class Akses
     {
         $pengguna = $request->user();
 
+        // Halaman /mitra memakai login Portal Mitra, halaman lain memakai login pegawai
+        $halamanMitra = $request->is('mitra', 'mitra/*');
+
         if (! $pengguna) {
-            return redirect()->route('login');
+            return redirect()->route($halamanMitra ? 'portal.login' : 'login');
         }
 
         if (! $pengguna->aktif) {
+            $mitra = $pengguna->adalahMitra();
             Auth::logout();
             $request->session()->invalidate();
 
-            return redirect()->route('login')->withErrors(['username' => 'Akun Anda nonaktif. Hubungi Admin TJSL.']);
+            return $mitra
+                ? redirect()->route('portal.login')->withErrors(['no_kontrak' => 'Akun Anda nonaktif. Hubungi Unit TJSL PT INTI.'])
+                : redirect()->route('login')->withErrors(['username' => 'Akun Anda nonaktif. Hubungi Admin TJSL.']);
         }
 
         if ($pengguna->harus_ganti_password && ! $request->routeIs('ganti-sandi*', 'keluar')) {

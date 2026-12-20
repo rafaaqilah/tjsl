@@ -13,7 +13,8 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->alias(['akses' => Akses::class]);
-        $middleware->redirectGuestsTo(fn () => route('login'));
+        // Tamu yang membuka halaman /mitra diarahkan ke login Portal Mitra, selain itu ke login pegawai
+        $middleware->redirectGuestsTo(fn ($request) => $request->is('mitra', 'mitra/*') ? route('portal.login') : route('login'));
         $middleware->redirectUsersTo(fn () => route('beranda'));
     })
     ->withExceptions(function (Exceptions $exceptions): void {

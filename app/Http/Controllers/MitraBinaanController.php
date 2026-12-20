@@ -3,7 +3,6 @@
 namespace App\Http\Controllers;
 
 use App\Models\Kontrak;
-use App\Models\Proposal;
 use App\Support\Fungsi;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -12,8 +11,9 @@ use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 /**
- * Menu Mitra Binaan: daftar dan entry data Mitra Binaan.
+ * Menu Mitra Binaan: daftar mitra yang sudah diterima (sudah punya kontrak).
  * Satu baris = satu nomor kontrak (mitra tidak punya ID tersendiri).
+ * Kontrak baru dibuat di menu Kontrak; di sini hanya lihat dan ubah identitas mitra.
  */
 class MitraBinaanController extends Controller
 {
@@ -24,6 +24,7 @@ class MitraBinaanController extends Controller
             'provinsi' => ['nullable', 'string', 'max:40'],
             'kabupaten' => ['nullable', 'string', 'max:60'],
             'sektor' => ['nullable', 'string', 'max:30'],
+            'status' => ['nullable', Rule::in(KontrakController::STATUS)],
         ]);
 
         $daftarMitra = Kontrak::query()
@@ -31,25 +32,47 @@ class MitraBinaanController extends Controller
             ->when($filter['provinsi'] ?? null, fn ($q, $v) => $q->where('provinsi', $v))
             ->when($filter['kabupaten'] ?? null, fn ($q, $v) => $q->where('kabupaten', $v))
             ->when($filter['sektor'] ?? null, fn ($q, $v) => $q->where('sektor', $v))
+            ->when($filter['status'] ?? null, fn ($q, $v) => $q->where('status', $v))
+            ->with('penyaluran')
             ->orderByDesc('tanggal_kontrak')->orderBy('no_kontrak')
             ->paginate(25)->withQueryString();
 
-        $proposalLayak = Proposal::query()->where('status', 'Layak')->doesntHave('kontrak')->orderBy('tanggal')->get();
-        $dariProposal = $request->integer('proposal') ? $proposalLayak->firstWhere('id', $request->integer('proposal')) : null;
+        // Jumlah per status (Aktif = masih mencicil, Lunas = sudah selesai) untuk tab
+        $jumlahStatus = Kontrak::query()
+            ->cari($filter['cari'] ?? null)
+            ->when($filter['provinsi'] ?? null, fn ($q, $v) => $q->where('provinsi', $v))
+            ->when($filter['kabupaten'] ?? null, fn ($q, $v) => $q->where('kabupaten', $v))
+            ->when($filter['sektor'] ?? null, fn ($q, $v) => $q->where('sektor', $v))
+            ->selectRaw('status, count(*) as jumlah')->groupBy('status')->pluck('jumlah', 'status');
 
         return view('mitra-binaan', [
+            'jumlahStatus' => $jumlahStatus,
             'daftarMitra' => $daftarMitra,
             'filter' => $filter,
-            'proposalLayak' => $proposalLayak,
-            'dariProposal' => $dariProposal,
             'ubah' => $request->filled('ubah') ? Kontrak::find($request->string('ubah')) : null,
         ]);
     }
 
-    /** Halaman form input (masih di menu yang sama). */
-    public function tambah(Request $request): View
+    /** Kontrak baru sekarang dibuat di menu Kontrak (alur: Proposal → Survei → Kontrak). */
+    public function tambah(Request $request): RedirectResponse
     {
-        return $this->index($request)->with('halaman', 'form');
+        return redirect()->route('kontrak.tambah', array_filter(['proposal' => $request->integer('proposal') ?: null]));
+    }
+
+    /** Overview lengkap data Mitra Binaan (bisa dicetak). */
+    public function lihat(Kontrak $kontrak): View
+    {
+        $kontrak->load(['proposal', 'penyaluran', 'jaminan', 'pengguna']);
+        $hariIni = now()->toDateString();
+        $posisi = Fungsi::posisi($kontrak, $hariIni);
+
+        return view('mitra-lihat', [
+            'm' => $kontrak,
+            'posisi' => $posisi,
+            'jatuhTempo' => Fungsi::jatuhTempoAkhir($kontrak),
+            'realisasi' => Fungsi::tanggalRealisasi($kontrak),
+            'bermasalah' => Fungsi::tanggalBermasalah($posisi, $hariIni),
+        ]);
     }
 
     /** Halaman form ubah (masih di menu yang sama). */
@@ -60,58 +83,22 @@ class MitraBinaanController extends Controller
         return $this->index($request)->with('halaman', 'form');
     }
 
-    public function simpan(Request $request): RedirectResponse
-    {
-        $data = $request->validate(array_merge($this->aturanIdentitas($request), [
-            'no_kontrak' => ['required', 'string', 'max:30', 'regex:/^[A-Za-z0-9\-\/]+$/', 'unique:kontrak,no_kontrak'],
-            'id_proposal' => ['nullable', 'integer', Rule::exists('proposal', 'id')->where('status', 'Layak')],
-            'tanggal_kontrak' => ['required', 'date'],
-            'mulai_cicil' => ['required', 'date', 'after_or_equal:tanggal_kontrak'],
-            'lama_bulan' => ['required', 'integer', 'min:1', 'max:120'],
-            'pinjaman' => ['required', 'string', 'max:30'],
-            'persen_jasa' => ['required', 'numeric', 'min:0', 'max:100'],
-            'no_briva' => ['nullable', 'string', 'max:30'],
-        ]), [
-            'no_kontrak.unique' => 'Nomor kontrak sudah dipakai.',
-            'no_kontrak.regex' => 'Nomor kontrak hanya boleh huruf, angka, tanda - atau /.',
-            'kabupaten.in' => 'Kabupaten/kota tidak sesuai provinsi yang dipilih.',
-        ]);
-
-        $pinjaman = Fungsi::sen($data['pinjaman']);
-        if ($pinjaman <= 0) {
-            return back()->withInput()->withErrors(['pinjaman' => 'Nilai pinjaman harus lebih dari nol.']);
-        }
-        $jasa = Fungsi::hitungJasa($pinjaman, (float) $data['persen_jasa'], (int) $data['lama_bulan']);
-
-        DB::transaction(function () use ($data, $pinjaman, $jasa) {
-            Kontrak::create(array_merge($data, [
-                'pinjaman' => Fungsi::desimal($pinjaman),
-                'jasa' => Fungsi::desimal($jasa),
-                'angsuran_bulanan' => Fungsi::desimal(Fungsi::angsuranBulanan($pinjaman, $jasa, (int) $data['lama_bulan'])),
-                'status' => 'Aktif',
-            ]));
-
-            if (! empty($data['id_proposal'])) {
-                Proposal::query()->whereKey($data['id_proposal'])->update(['status' => 'Dikontrakkan']);
-            }
-        });
-
-        return redirect()->route('mitra')->with('sukses', "Mitra Binaan {$data['nama_mitra']} dengan kontrak {$data['no_kontrak']} tersimpan. Jasa ".Fungsi::rupiah($jasa).'.');
-    }
-
     public function ubah(Request $request, Kontrak $kontrak): RedirectResponse
     {
-        $data = $request->validate($this->aturanIdentitas($request), [
+        $data = $request->validate(self::aturanIdentitas($request), [
             'kabupaten.in' => 'Kabupaten/kota tidak sesuai provinsi yang dipilih.',
         ]);
 
-        $kontrak->update($data);
+        DB::transaction(function () use ($kontrak, $data) {
+            $kontrak->update($data);
+            Fungsi::samakanDariKontrak($kontrak->fresh());
+        });
 
-        return redirect()->route('mitra')->with('sukses', "Data Mitra Binaan {$kontrak->no_kontrak} diperbarui.");
+        return redirect()->route('mitra.lihat', $kontrak)->with('sukses', "Data Mitra Binaan {$kontrak->no_kontrak} diperbarui.");
     }
 
     /** @return array<string, mixed> */
-    private function aturanIdentitas(Request $request): array
+    public static function aturanIdentitas(Request $request): array
     {
         $wilayah = config('tjsl.wilayah');
 
@@ -121,6 +108,8 @@ class MitraBinaanController extends Controller
             'no_ktp' => ['nullable', 'digits_between:8,20'],
             'no_telp' => ['nullable', 'string', 'max:20', 'regex:/^[0-9+\-\s]+$/'],
             'alamat' => ['nullable', 'string', 'max:255'],
+            'alamat_usaha' => ['nullable', 'string', 'max:255'],
+            'mulai_usaha' => ['nullable', 'date', 'before_or_equal:today'],
             'provinsi' => ['required', Rule::in(array_keys($wilayah))],
             'kabupaten' => ['required', Rule::in($wilayah[$request->input('provinsi')] ?? [])],
             'sektor' => ['required', Rule::in(config('tjsl.sektor'))],

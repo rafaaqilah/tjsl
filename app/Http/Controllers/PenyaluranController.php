@@ -7,12 +7,15 @@ use App\Models\Penyaluran;
 use App\Support\Fungsi;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 /**
- * Menu Penyaluran Dana (master data): mencatat data penyaluran pinjaman ke Mitra Binaan
- * melalui BRI. Setiap data yang disimpan langsung dibuatkan jurnal penyaluran.
+ * Menu Transaksi · Penyaluran Dana: dicatat setelah dana benar-benar ditransfer ke Mitra Binaan
+ * melalui BRI (rekening sumber dan bank tujuan selalu BRI). Setiap data yang disimpan langsung
+ * dibuatkan jurnal penyaluran. Status "disalurkan" tampil otomatis di menu Kontrak.
  */
 class PenyaluranController extends Controller
 {
@@ -58,6 +61,9 @@ class PenyaluranController extends Controller
 
     public function simpan(Request $request): RedirectResponse
     {
+        // Rekening sumber dan bank tujuan selalu BRI
+        $request->merge(['rekening_sumber' => config('tjsl.bank_utama'), 'bank_tujuan' => 'BRI']);
+
         $data = $request->validate([
             'no_kontrak' => ['required', 'exists:kontrak,no_kontrak', 'unique:penyaluran,no_kontrak'],
             'tanggal' => ['required', 'date', 'before_or_equal:today'],
@@ -66,13 +72,46 @@ class PenyaluranController extends Controller
             'no_rekening_tujuan' => ['nullable', 'string', 'max:30'],
             'atas_nama' => ['nullable', 'string', 'max:100'],
             'no_referensi' => ['nullable', 'string', 'max:60'],
+            'bukti' => ['nullable', 'file', 'mimes:png,jpg,jpeg', 'max:2048'],
             'keterangan' => ['nullable', 'string', 'max:255'],
-        ], ['no_kontrak.unique' => 'Kontrak ini sudah tercatat disalurkan.']);
+        ], [
+            'no_kontrak.unique' => 'Kontrak ini sudah tercatat disalurkan.',
+            'bukti.mimes' => 'Bukti transfer harus berupa gambar PNG atau JPG.',
+            'bukti.max' => 'Ukuran bukti transfer maksimal 2 MB.',
+        ]);
+
+        // Urutan alur: penyaluran tidak boleh sebelum tanggal kontrak
+        $tanggalKontrak = Kontrak::query()->whereKey($data['no_kontrak'])->value('tanggal_kontrak');
+        if ($tanggalKontrak && Carbon::parse($data['tanggal'])->lt(Carbon::parse($tanggalKontrak)->startOfDay())) {
+            return back()->withInput()->withErrors(['tanggal' => 'Tanggal penyaluran tidak boleh sebelum tanggal kontrak ('.Fungsi::tanggal($tanggalKontrak).').']);
+        }
+
+        unset($data['bukti']);
+        if ($request->hasFile('bukti')) {
+            $data['file_bukti'] = $request->file('bukti')->store('penyaluran', config('tjsl.bukti.disk'));
+        }
 
         $kontrak = Kontrak::findOrFail($data['no_kontrak']);
         $penyaluran = Fungsi::salurkan($kontrak, $data, $request->user());
 
         return redirect()->route('penyaluran')->with('sukses', "Penyaluran {$kontrak->no_kontrak} a.n. {$kontrak->nama_mitra} sebesar "
-            .Fungsi::rupiah($penyaluran->jumlah)." tersimpan dan otomatis dijurnal ({$penyaluran->jurnal->no_bukti}).");
+            .Fungsi::rupiah($penyaluran->jumlah)." berhasil dicatat.");
+    }
+
+    /** Tampilkan bukti transfer penyaluran (disimpan privat, hanya untuk petugas). */
+    /** Detail satu penyaluran: data transfer, bukti, jurnal, dan kontrak. */
+    public function lihat(Penyaluran $penyaluran): View
+    {
+        $penyaluran->load(['kontrak', 'rekening', 'pencatat', 'jurnal.detail.akun']);
+
+        return view('penyaluran-lihat', ['d' => $penyaluran, 'k' => $penyaluran->kontrak]);
+    }
+
+    public function bukti(Penyaluran $penyaluran): \Symfony\Component\HttpFoundation\StreamedResponse
+    {
+        $disk = Storage::disk(config('tjsl.bukti.disk'));
+        abort_unless($penyaluran->file_bukti && $disk->exists($penyaluran->file_bukti), 404, 'File bukti tidak ditemukan.');
+
+        return $disk->response($penyaluran->file_bukti, 'bukti-penyaluran-'.$penyaluran->no_kontrak.'.'.pathinfo($penyaluran->file_bukti, PATHINFO_EXTENSION));
     }
 }

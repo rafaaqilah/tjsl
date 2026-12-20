@@ -59,7 +59,7 @@
     <x-kartu rapat>
         <div class="overflow-x-auto">
             <table class="tabel">
-                <thead><tr><th>Dikirim</th><th>NK</th><th>Mitra</th><th>Angsuran ke</th><th>Tgl bayar</th><th class="angka">Jumlah</th><th>Status</th><th></th></tr></thead>
+                <thead><tr><th>Dikirim</th><th>NK</th><th>Mitra</th><th>Angsuran ke</th><th>Tgl bayar</th><th class="angka">Jumlah</th><th>Status</th><th class="aksi">Aksi</th></tr></thead>
                 <tbody>
                     @forelse ($daftarKonfirmasi as $k)
                         <tr @class(['bg-navy-50/60' => $lihat?->id === $k->id])>
@@ -70,7 +70,7 @@
                             <td class="whitespace-nowrap">{{ Fungsi::tanggal($k->tanggal_bayar) }}</td>
                             <td class="angka font-semibold">{{ Fungsi::angka($k->jumlah) }}</td>
                             <td><x-status :nilai="$k->status" /></td>
-                            <td class="text-right"><x-tombol :href="route('verifikasi', ['status' => $status, 'lihat' => $k->id])" varian="sekunder" kecil>{{ $k->status === 'Menunggu' && $ops ? 'Periksa' : 'Lihat' }}</x-tombol></td>
+                            <td class="aksi"><x-tombol :href="route('verifikasi', ['status' => $status, 'lihat' => $k->id])" varian="sekunder" kecil>{{ $k->status === 'Menunggu' && $ops ? 'Periksa' : 'Lihat' }}</x-tombol></td>
                         </tr>
                     @empty
                         <tr><td colspan="8" class="py-10 text-center text-slate-500">Tidak ada konfirmasi berstatus {{ $status }}.</td></tr>

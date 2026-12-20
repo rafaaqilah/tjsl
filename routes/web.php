@@ -45,9 +45,17 @@ Route::middleware('akses')->group(function () {
     Route::put('/ganti-sandi', [MasukController::class, 'gantiSandi'])->name('ganti-sandi.simpan');
 });
 
-// Portal Mitra Binaan (login dengan nomor kontrak)
+// Login Portal Mitra Binaan (khusus Mitra Binaan, username = nomor kontrak)
+Route::middleware('guest')->prefix('mitra')->name('portal.')->group(function () {
+    Route::get('/login', [MasukController::class, 'formMasukMitra'])->name('login');
+    Route::post('/login', [MasukController::class, 'masukMitra'])->name('login.kirim');
+});
+Route::get('/mitra/lupa-sandi', [MasukController::class, 'lupaSandiMitra'])->name('portal.lupa');
+
+// Portal Mitra Binaan
 Route::middleware('akses:'.User::MITRA)->prefix('mitra')->name('portal.')->group(function () {
-    Route::get('/', [PortalMitraController::class, 'beranda'])->name('index');
+    Route::redirect('/', '/mitra/beranda');
+    Route::get('/beranda', [PortalMitraController::class, 'beranda'])->name('index');
     Route::get('/konfirmasi', [PortalMitraController::class, 'konfirmasi'])->name('konfirmasi');
     Route::post('/konfirmasi', [PortalMitraController::class, 'kirimKonfirmasi'])->name('konfirmasi.kirim');
     Route::get('/kartu-piutang', [PortalMitraController::class, 'kartu'])->name('kartu');
@@ -92,17 +100,24 @@ Route::middleware("akses:{$ops},{$akt},{$mgr}")->group(function () {
 // Lihat data master dan transaksi: Staf Operasional, Staf Akuntansi
 Route::middleware("akses:{$ops},{$akt}")->group(function () {
     Route::get('/mitra-binaan', [MitraBinaanController::class, 'index'])->name('mitra');
+    Route::get('/mitra-binaan/{kontrak}/lihat', [MitraBinaanController::class, 'lihat'])->name('mitra.lihat');
     Route::get('/proposal', [ProposalController::class, 'index'])->name('proposal');
+    Route::get('/proposal/{proposal}/lihat', [ProposalController::class, 'lihat'])->whereNumber('proposal')->name('proposal.lihat');
     Route::get('/survei', [SurveiController::class, 'index'])->name('survei');
     Route::get('/kontrak', [KontrakController::class, 'index'])->name('kontrak');
+    Route::get('/kontrak/{kontrak}/lihat', [KontrakController::class, 'lihat'])->name('kontrak.lihat');
     Route::get('/jaminan', [JaminanController::class, 'index'])->name('jaminan');
+    Route::get('/jaminan/{jaminan}/lihat', [JaminanController::class, 'lihat'])->whereNumber('jaminan')->name('jaminan.lihat');
     Route::get('/cicilan', [CicilanController::class, 'index'])->name('cicilan');
     Route::get('/cicilan/rincian', [CicilanController::class, 'rincian'])->name('cicilan.rincian');
     Route::get('/akun', [AkunController::class, 'index'])->name('akun');
     Route::get('/penyaluran', [PenyaluranController::class, 'index'])->name('penyaluran');
+    Route::get('/penyaluran/{penyaluran}/lihat', [PenyaluranController::class, 'lihat'])->whereNumber('penyaluran')->name('penyaluran.lihat');
+    Route::get('/penyaluran/{penyaluran}/bukti', [PenyaluranController::class, 'bukti'])->whereNumber('penyaluran')->name('penyaluran.bukti');
     Route::get('/verifikasi', [VerifikasiController::class, 'index'])->name('verifikasi');
     Route::get('/verifikasi/{konfirmasi}/bukti', [VerifikasiController::class, 'bukti'])->name('verifikasi.bukti');
     Route::get('/kolektibilitas', [KolektibilitasController::class, 'index'])->name('kolektibilitas');
+    Route::get('/kolektibilitas/{kontrak}', [KolektibilitasController::class, 'lihat'])->name('kolektibilitas.lihat');
     Route::get('/tagihan', [TagihanController::class, 'index'])->name('tagihan');
     Route::get('/penyisihan', [PenyisihanController::class, 'index'])->name('penyisihan');
     Route::get('/penyisihan/kertas-kerja', [PenyisihanController::class, 'kertasKerja'])->name('penyisihan.kertas-kerja');
@@ -115,13 +130,21 @@ Route::middleware("akses:{$ops}")->group(function () {
     Route::get('/mitra-binaan/{kontrak}/ubah', [MitraBinaanController::class, 'ubahForm'])->name('mitra.edit');
     Route::get('/proposal/tambah', [ProposalController::class, 'tambah'])->name('proposal.tambah');
     Route::get('/survei/tambah', [SurveiController::class, 'tambah'])->name('survei.tambah');
+    Route::get('/kontrak/tambah', [KontrakController::class, 'tambah'])->name('kontrak.tambah');
     Route::get('/kontrak/{kontrak}/ubah', [KontrakController::class, 'ubahForm'])->name('kontrak.edit');
     Route::get('/jaminan/tambah', [JaminanController::class, 'tambah'])->name('jaminan.tambah');
+    Route::get('/jaminan/{jaminan}/ubah', [JaminanController::class, 'ubahForm'])->whereNumber('jaminan')->name('jaminan.edit');
+    Route::post('/jaminan/{jaminan}/ubah', [JaminanController::class, 'ubah'])->whereNumber('jaminan')->name('jaminan.ubah');
     Route::get('/tagihan/{kontrak}/catat', [TagihanController::class, 'formCatat'])->name('tagihan.form');
     Route::get('/kritik-saran/{kritik}/tanggapi', [KritikSaranController::class, 'formTanggapi'])->name('kritik-saran.form');
-    Route::post('/mitra-binaan', [MitraBinaanController::class, 'simpan'])->name('mitra.simpan');
+    Route::post('/kontrak', [KontrakController::class, 'simpan'])->name('kontrak.simpan');
+    Route::post('/mitra-binaan', [KontrakController::class, 'simpan'])->name('mitra.simpan'); // alamat lama, tetap berfungsi
     Route::put('/mitra-binaan/{kontrak}', [MitraBinaanController::class, 'ubah'])->name('mitra.ubah');
     Route::post('/proposal', [ProposalController::class, 'simpan'])->name('proposal.simpan');
+    Route::get('/proposal/{proposal}/ubah', [ProposalController::class, 'ubahForm'])->whereNumber('proposal')->name('proposal.edit');
+    Route::post('/proposal/{proposal}/ubah', [ProposalController::class, 'ubah'])->whereNumber('proposal')->name('proposal.ubah');
+    Route::get('/proposal/{proposal}/keputusan', [ProposalController::class, 'keputusanForm'])->whereNumber('proposal')->name('proposal.keputusan');
+    Route::post('/proposal/{proposal}/keputusan', [ProposalController::class, 'keputusan'])->whereNumber('proposal')->name('proposal.keputusan.simpan');
     Route::post('/survei', [SurveiController::class, 'simpan'])->name('survei.simpan');
     Route::put('/kontrak/{kontrak}', [KontrakController::class, 'ubah'])->name('kontrak.ubah');
     Route::post('/jaminan', [JaminanController::class, 'simpan'])->name('jaminan.simpan');

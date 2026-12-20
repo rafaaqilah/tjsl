@@ -40,7 +40,7 @@
                     <x-field name="tanggal" label="Tanggal bayar" jenis="date" wajib :value="$awal['tanggal']" x-model="tanggal" x-on:change="periksa()" :max="now()->toDateString()" />
                     <div>
                         <label for="f-jumlah" class="mb-1.5 block text-sm font-medium text-slate-700">Jumlah dibayar <span class="text-inti-600">*</span></label>
-                        <input id="f-jumlah" name="jumlah" x-model="jumlah" x-on:input.debounce.400ms="periksa()" inputmode="decimal" required placeholder="0"
+                        <input id="f-jumlah" name="jumlah" x-model="jumlah" x-on:input.debounce.400ms="periksa()" inputmode="numeric" autocomplete="off" data-uang required placeholder="0"
                                @if ($errors->has('jumlah')) aria-invalid="true" @endif
                                class="block min-h-11 w-full rounded-xl border-0 px-3.5 text-right text-lg font-semibold tabular-nums shadow-sm ring-1 ring-inset ring-slate-300 focus:ring-2 focus:ring-navy-600">
                         @error('jumlah')<p class="pesan-galat" data-galat-server>{{ $message }}</p>@enderror

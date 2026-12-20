@@ -20,7 +20,7 @@
             <x-tombol-filter />
         </form>
         <table class="tabel">
-            <thead><tr><th>Username</th><th>Nama</th><th>Peran</th><th>Status</th><th>Ganti sandi</th><th></th></tr></thead>
+            <thead><tr><th>Username</th><th>Nama</th><th>Peran</th><th>Status</th><th>Ganti sandi</th><th class="aksi">Aksi</th></tr></thead>
             <tbody>
                 @foreach ($daftarPengguna as $u)
                     <tr>
@@ -29,9 +29,12 @@
                         <td>{{ $u->peran }}</td>
                         <td><x-status :nilai="$u->aktif ? 'Aktif' : 'Nonaktif'" /></td>
                         <td class="text-xs">{{ $u->harus_ganti_password ? 'Belum' : 'Sudah' }}</td>
-                        <td class="whitespace-nowrap text-right">
+                        <td class="aksi">
+                            <div class="rp-aksi">
                             <form method="POST" action="{{ route('pengguna.status', $u) }}" class="inline">@csrf @method('PUT')<button class="tautan text-xs">{{ $u->aktif ? 'Nonaktifkan' : 'Aktifkan' }}</button></form>
-                            <form method="POST" action="{{ route('pengguna.reset', $u) }}" class="ml-3 inline">@csrf @method('PUT')<button class="tautan text-xs">Reset sandi</button></form>
+                            <span class="rp-pemisah">|</span>
+                            <form method="POST" action="{{ route('pengguna.reset', $u) }}" class="inline">@csrf @method('PUT')<button class="tautan text-xs">Reset sandi</button></form>
+                            </div>
                         </td>
                     </tr>
                 @endforeach

@@ -86,13 +86,18 @@ class Proposal extends Model
     protected $table = 'proposal';
 
     protected $fillable = [
-        'nomor', 'tanggal', 'nama', 'nama_usaha', 'no_ktp', 'no_telp', 'alamat', 'provinsi', 'kabupaten',
-        'sektor', 'jenis', 'nilai_pengajuan', 'status', 'catatan_kelayakan', 'dinilai_oleh',
+        'nomor', 'tanggal', 'nama', 'nama_usaha', 'no_ktp', 'no_telp', 'alamat', 'alamat_usaha', 'provinsi', 'kabupaten',
+        'sektor', 'jenis', 'nilai_pengajuan', 'status', 'tanggal_keputusan', 'nilai_disetujui', 'catatan_kelayakan', 'dinilai_oleh',
     ];
 
     protected function casts(): array
     {
-        return ['tanggal' => 'date', 'nilai_pengajuan' => 'decimal:2'];
+        return ['tanggal' => 'date', 'tanggal_keputusan' => 'date', 'nilai_pengajuan' => 'decimal:2', 'nilai_disetujui' => 'decimal:2'];
+    }
+
+    public function penilai(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'dinilai_oleh');
     }
 
     public function survei(): HasMany
@@ -110,16 +115,22 @@ class Survei extends Model
 {
     protected $table = 'survei';
 
-    protected $fillable = ['id_proposal', 'tanggal', 'petugas', 'omzet_bulanan', 'rekomendasi', 'nilai_rekomendasi', 'catatan'];
+    protected $fillable = ['id_proposal', 'tanggal', 'petugas', 'petugas_2', 'mulai_usaha', 'omzet_bulanan', 'rekomendasi', 'nilai_rekomendasi', 'catatan'];
 
     protected function casts(): array
     {
-        return ['tanggal' => 'date', 'omzet_bulanan' => 'decimal:2', 'nilai_rekomendasi' => 'decimal:2'];
+        return ['tanggal' => 'date', 'mulai_usaha' => 'date', 'omzet_bulanan' => 'decimal:2', 'nilai_rekomendasi' => 'decimal:2'];
     }
 
     public function proposal(): BelongsTo
     {
         return $this->belongsTo(Proposal::class, 'id_proposal');
+    }
+
+    /** Nama petugas survei (1 atau 2 orang) untuk ditampilkan. */
+    public function getNamaPetugasAttribute(): string
+    {
+        return collect([$this->petugas, $this->petugas_2])->filter()->join(' & ');
     }
 }
 
@@ -131,8 +142,8 @@ class Kontrak extends Model
     public $incrementing = false;
 
     protected $fillable = [
-        'no_kontrak', 'nama_mitra', 'nama_usaha', 'no_ktp', 'no_telp', 'alamat', 'provinsi', 'kabupaten', 'sektor',
-        'id_proposal', 'tanggal_kontrak', 'mulai_cicil', 'lama_bulan', 'pinjaman', 'persen_jasa', 'jasa',
+        'no_kontrak', 'nama_mitra', 'nama_usaha', 'no_ktp', 'no_telp', 'alamat', 'alamat_usaha', 'provinsi', 'kabupaten', 'sektor', 'mulai_usaha',
+        'id_proposal', 'tanggal_kontrak', 'tanggal_realisasi', 'mulai_cicil', 'lama_bulan', 'pinjaman', 'persen_jasa', 'jasa',
         'angsuran_bulanan', 'jasa_dibayar_awal', 'no_briva', 'status', 'catatan',
     ];
 
@@ -140,6 +151,8 @@ class Kontrak extends Model
     {
         return [
             'tanggal_kontrak' => 'date',
+            'tanggal_realisasi' => 'date',
+            'mulai_usaha' => 'date',
             'mulai_cicil' => 'date',
             'lama_bulan' => 'integer',
             'pinjaman' => 'decimal:2',
@@ -197,7 +210,7 @@ class Jaminan extends Model
 {
     protected $table = 'jaminan';
 
-    protected $fillable = ['no_kontrak', 'jenis', 'nomor_dokumen', 'atas_nama', 'nilai_taksiran', 'tanggal_terima', 'tanggal_kembali', 'keterangan'];
+    protected $fillable = ['no_kontrak', 'jenis', 'nomor_dokumen', 'atas_nama', 'nilai_taksiran', 'tanggal_terima', 'tanggal_kembali', 'tempat_simpan', 'alamat_jaminan', 'keterangan'];
 
     protected function casts(): array
     {
@@ -343,7 +356,7 @@ class Penyaluran extends Model
 
     protected $fillable = [
         'no_kontrak', 'tanggal', 'jumlah', 'rekening_sumber', 'bank_tujuan', 'no_rekening_tujuan', 'atas_nama',
-        'no_referensi', 'keterangan', 'id_jurnal', 'dicatat_oleh',
+        'no_referensi', 'file_bukti', 'keterangan', 'id_jurnal', 'dicatat_oleh',
     ];
 
     protected function casts(): array

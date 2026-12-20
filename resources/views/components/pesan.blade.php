@@ -12,7 +12,9 @@
             'border-inti-200 bg-inti-50 text-inti-700' => $warna === 'inti',
         ]) role="status">
             <x-ikon :nama="$ikon" class="mt-0.5 shrink-0" />
-            <p class="select-all">{{ session($kunci) }}</p>
+            <div class="flex-1">
+                <p class="select-all">{{ session($kunci) }}</p>
+            </div>
         </div>
     @endif
 @endforeach

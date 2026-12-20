@@ -1,0 +1,416 @@
+/*
+ * SI TJSL · penyempurnaan tampilan (tanpa build Vite).
+ * Dimuat setelah app.css sehingga aturan di sini menimpa gaya bawaan.
+ * Isi: isian form, label, bagian form (section), tabel (garis header), dan stepper.
+ */
+
+/* ============ Isian form ============ */
+:root {
+    --rp-garis: #CBD5E1;
+    --rp-garis-hover: #94A3B8;
+    --rp-fokus: #1F3572;
+    --rp-halo: rgba(31, 53, 114, .14);
+}
+
+input.bg-isian,
+select.bg-isian,
+textarea.bg-isian {
+    background-color: #FFFFFF;
+    border-radius: 10px;
+    box-shadow: inset 0 0 0 1px var(--rp-garis), 0 1px 2px rgba(15, 23, 42, .04) !important;
+    transition: box-shadow .15s ease, background-color .15s ease;
+    color: #1E293B;
+}
+input.bg-isian:not([type=file]),
+select.bg-isian {
+    min-height: 42px;
+}
+input.bg-isian:hover,
+select.bg-isian:hover,
+textarea.bg-isian:hover {
+    box-shadow: inset 0 0 0 1px var(--rp-garis-hover), 0 1px 2px rgba(15, 23, 42, .04) !important;
+}
+input.bg-isian:focus,
+select.bg-isian:focus,
+textarea.bg-isian:focus {
+    outline: none;
+    box-shadow: inset 0 0 0 1.5px var(--rp-fokus), 0 0 0 4px var(--rp-halo) !important;
+}
+input.bg-isian[aria-invalid=true],
+select.bg-isian[aria-invalid=true],
+textarea.bg-isian[aria-invalid=true] {
+    box-shadow: inset 0 0 0 1.5px #DC2626, 0 0 0 4px rgba(220, 38, 38, .10) !important;
+}
+input.bg-isian[readonly],
+input.bg-isian:disabled,
+select.bg-isian:disabled,
+textarea.bg-isian[readonly] {
+    background-color: #F1F5F9;
+    color: #475569;
+}
+input.bg-isian::placeholder,
+textarea.bg-isian::placeholder {
+    color: #94A3B8;
+}
+
+/* Label & keterangan isian */
+form label.mb-1\.5 {
+    font-size: .8125rem;
+    font-weight: 600;
+    color: #334155;
+    letter-spacing: .005em;
+}
+.hint-isian {
+    color: #64748B;
+    line-height: 1.35;
+}
+
+/* Kotak pencarian (combobox data-cari) mengikuti gaya isian */
+.cari-bungkus input,
+.cari-kotak {
+    border-radius: 10px;
+}
+
+/* ============ Bagian form (section) ============ */
+.rp-bagian {
+    border-radius: 16px;
+    background: #FFFFFF;
+    box-shadow: inset 0 0 0 1px #E2E8F0;
+    padding: 20px 20px 22px;
+}
+.rp-bagian + .rp-bagian {
+    margin-top: 16px;
+}
+.rp-bagian-judul {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 16px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid #EEF2F6;
+}
+.rp-bagian-judul .rp-nomor {
+    display: inline-flex;
+    width: 26px;
+    height: 26px;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    border-radius: 999px;
+    background: #1B2A6B;
+    color: #fff;
+    font-size: 12px;
+    font-weight: 700;
+}
+.rp-bagian-judul p {
+    margin: 0;
+}
+.rp-bagian-judul .rp-judul {
+    font-size: .9375rem;
+    font-weight: 700;
+    color: #172B66;
+}
+.rp-bagian-judul .rp-ket {
+    font-size: .75rem;
+    color: #64748B;
+}
+.rp-grid {
+    display: grid;
+    gap: 16px 18px;
+    grid-template-columns: repeat(1, minmax(0, 1fr));
+}
+@media (min-width: 768px) {
+    .rp-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .rp-grid .rp-penuh { grid-column: 1 / -1; }
+}
+@media (min-width: 1280px) {
+    .rp-grid.rp-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .rp-grid.rp-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .rp-grid .rp-2 { grid-column: span 2 / span 2; }
+}
+
+/* Ringkasan angka otomatis (hasil hitung sistem) */
+.rp-hitung {
+    display: grid;
+    gap: 12px;
+    grid-template-columns: repeat(1, minmax(0, 1fr));
+}
+@media (min-width: 768px) {
+    .rp-hitung { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+.rp-hitung > div {
+    border-radius: 12px;
+    background: #F5F7FC;
+    box-shadow: inset 0 0 0 1px #E3E8F4;
+    padding: 12px 14px;
+}
+.rp-hitung .rp-hitung-label {
+    font-size: .75rem;
+    color: #64748B;
+}
+.rp-hitung .rp-hitung-nilai {
+    margin-top: 2px;
+    font-size: 1.125rem;
+    font-weight: 700;
+    color: #172B66;
+    font-variant-numeric: tabular-nums;
+}
+
+/* ============ Stepper (form bertahap) ============ */
+.rp-stepper {
+    display: flex;
+    align-items: center;
+    gap: 0;
+    padding: 18px 24px;
+    border-bottom: 1px solid #EEF2F6;
+    overflow-x: auto;
+}
+.rp-step {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex: none;
+    border: 0;
+    background: none;
+    padding: 0;
+    cursor: pointer;
+    text-align: left;
+}
+.rp-step:disabled {
+    cursor: not-allowed;
+}
+.rp-step .rp-bulat {
+    display: inline-flex;
+    width: 32px;
+    height: 32px;
+    align-items: center;
+    justify-content: center;
+    border-radius: 999px;
+    font-size: 13px;
+    font-weight: 700;
+    background: #FFFFFF;
+    color: #64748B;
+    box-shadow: inset 0 0 0 1.5px #CBD5E1;
+    transition: all .15s ease;
+}
+.rp-step .rp-step-judul {
+    font-size: .8125rem;
+    font-weight: 600;
+    color: #64748B;
+    line-height: 1.2;
+}
+.rp-step .rp-step-ket {
+    font-size: .6875rem;
+    color: #94A3B8;
+}
+.rp-step.aktif .rp-bulat {
+    background: #1B2A6B;
+    color: #fff;
+    box-shadow: 0 0 0 4px rgba(27, 42, 107, .14);
+}
+.rp-step.aktif .rp-step-judul {
+    color: #172B66;
+}
+.rp-step.selesai .rp-bulat {
+    background: #ECFDF5;
+    color: #047857;
+    box-shadow: inset 0 0 0 1.5px #6EE7B7;
+}
+.rp-step.selesai .rp-step-judul {
+    color: #334155;
+}
+.rp-step.galat .rp-bulat {
+    background: #FEF2F2;
+    color: #B91C1C;
+    box-shadow: inset 0 0 0 1.5px #FCA5A5;
+}
+.rp-garis-step {
+    flex: 1 1 40px;
+    min-width: 28px;
+    height: 2px;
+    margin: 0 14px;
+    border-radius: 2px;
+    background: #E2E8F0;
+}
+.rp-garis-step.terisi {
+    background: #6EE7B7;
+}
+.rp-kaki-step {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    border-top: 1px solid #EEF2F6;
+    padding: 16px 24px;
+    background: #FAFBFD;
+    border-radius: 0 0 24px 24px;
+}
+
+/* ============ Tabel ============ */
+.tabel thead th {
+    background-color: #F4F6FA;
+    color: #475569;
+    border-bottom: 1.5px solid #CBD5E1;
+    padding-top: .7rem;
+    padding-bottom: .7rem;
+    vertical-align: bottom;
+    white-space: nowrap;
+}
+.tabel tbody td {
+    border-top: 0;
+    border-bottom: 1px solid #EEF2F6;
+    vertical-align: middle;
+}
+.tabel tbody tr:last-child td {
+    border-bottom: 0;
+}
+.tabel tfoot td {
+    border-top: 1.5px solid #CBD5E1;
+}
+.tabel th.aksi,
+.tabel td.aksi {
+    width: 1%;
+    text-align: center !important;
+    white-space: nowrap;
+    padding-left: 1.25rem;
+    padding-right: 1.25rem;
+}
+.tabel td.aksi .rp-aksi {
+    justify-content: center;
+}
+.tabel td.aksi form {
+    display: inline-flex;
+}
+/* Tabel lain tanpa kelas .tabel (mis. di kotak info) tetap diberi garis pemisah header */
+table:not(.tabel):not(.kc-tabel) > thead > tr > th {
+    border-bottom: 1.5px solid #CBD5E1;
+}
+
+/* Tindakan berjajar: Lihat | Ubah | ... */
+.rp-aksi {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    white-space: nowrap;
+}
+.rp-aksi .rp-pemisah {
+    color: #CBD5E1;
+}
+
+/* Sel bertumpuk: teks utama + keterangan kecil */
+.rp-utama {
+    font-weight: 600;
+    color: #1E293B;
+}
+.rp-sub {
+    font-size: .75rem;
+    color: #64748B;
+    margin-top: 1px;
+}
+
+/* Baris filter: selalu rata kiri */
+.rp-filter {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: flex-start;
+    gap: 12px;
+}
+
+@media print {
+    .rp-stepper, .rp-kaki-step { display: none !important; }
+    input.bg-isian, select.bg-isian, textarea.bg-isian { box-shadow: none !important; }
+}
+
+/* Combobox pencarian (isian.js) disamakan dengan isian lain */
+.pc-bungkus .pc-tombol {
+    min-height: 42px;
+    border-radius: 10px;
+    background: #FFFFFF;
+    box-shadow: inset 0 0 0 1px var(--rp-garis), 0 1px 2px rgba(15, 23, 42, .04);
+}
+.pc-bungkus .pc-tombol:hover { box-shadow: inset 0 0 0 1px var(--rp-garis-hover), 0 1px 2px rgba(15, 23, 42, .04); }
+.pc-bungkus .pc-tombol:focus-visible,
+.pc-bungkus.pc-buka .pc-tombol { box-shadow: inset 0 0 0 1.5px var(--rp-fokus), 0 0 0 4px var(--rp-halo); }
+.pc-bungkus[aria-invalid='true'] .pc-tombol { box-shadow: inset 0 0 0 1.5px #DC2626, 0 0 0 4px rgba(220, 38, 38, .10); }
+
+/* Kaki form biasa (tombol Batal / Simpan) */
+.rp-kaki-form {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 12px;
+    margin-top: 20px;
+    padding-top: 18px;
+    border-top: 1px solid #EEF2F6;
+}
+/* Nilai tetap (tidak bisa diubah) yang tampil seperti isian */
+.rp-tetap {
+    display: flex;
+    min-height: 42px;
+    align-items: center;
+    border-radius: 10px;
+    background: #F1F5F9;
+    padding: 0 14px;
+    font-size: .875rem;
+    font-weight: 600;
+    color: #172B66;
+    box-shadow: inset 0 0 0 1px #E2E8F0;
+}
+
+/* Kode/nomor di tabel tidak dipotong ke baris baru */
+.tabel td .font-mono,
+.tabel td.font-mono,
+.tabel td > a.tautan:only-child {
+    white-space: nowrap;
+}
+
+/* Sel kosong pengatur tata letak (hanya di layar lebar) */
+.rp-spasi { display: none; }
+@media (min-width: 1280px) { .rp-spasi { display: block; } }
+
+/* Kelompok isian pada form pendek (tanpa nomor, bukan wizard) */
+.rp-kelompok + .rp-kelompok {
+    margin-top: 22px;
+    padding-top: 20px;
+    border-top: 1px solid #EEF2F6;
+}
+.rp-kelompok .rp-bagian-judul {
+    margin-bottom: 14px;
+    padding-bottom: 0;
+    border-bottom: 0;
+}
+.rp-kelompok .rp-bagian-judul .rp-judul {
+    font-size: .75rem;
+    font-weight: 700;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    color: #1F3572;
+}
+
+/* Kotak informasi (ringkasan data) yang berbeda dari latar kartu */
+.rp-info {
+    border-radius: 14px;
+    background: #EDF1F7;
+    box-shadow: inset 0 0 0 1px #DCE3EE;
+    padding: 16px;
+}
+.rp-info dl > div + div {
+    border-top: 1px solid #DCE3EE;
+    padding-top: 6px;
+}
+
+/* Kartu ringkasan (Semua / Sudah / Belum, kategori kolektibilitas, dst.) */
+.rp-kartu-ringkas {
+    display: block;
+    border-radius: 16px;
+    padding: 16px 18px;
+    transition: box-shadow .15s ease, transform .15s ease;
+}
+.rp-kartu-ringkas:hover { transform: translateY(-1px); }
+.rp-kartu-ringkas .rp-kr-atas { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.rp-kartu-ringkas .rp-kr-label { font-size: .75rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+.rp-kartu-ringkas .rp-kr-nilai { margin-top: 6px; font-size: 1.5rem; font-weight: 700; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.rp-kartu-ringkas .rp-kr-ket { margin-top: 2px; font-size: .75rem; color: #475569; }
+.rp-kartu-ringkas .rp-kr-lencana { flex: none; border-radius: 999px; padding: 2px 9px; font-size: .6875rem; font-weight: 600; white-space: nowrap; }

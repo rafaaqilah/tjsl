@@ -1,5 +1,7 @@
-@props(['name', 'label', 'jenis' => 'text', 'value' => null, 'opsi' => [], 'kosong' => '— Pilih —', 'hint' => null, 'wajib' => false, 'baris' => 3])
-{{-- Satu komponen untuk input, select, dan textarea. jenis: text|date|month|number|password|file|uang|select|textarea --}}
+@props(['name', 'label', 'jenis' => 'text', 'value' => null, 'opsi' => [], 'kosong' => '— Pilih —', 'hint' => null, 'wajib' => false, 'baris' => 3, 'dataOpsi' => []])
+{{-- Satu komponen untuk input, select, dan textarea. jenis: text|date|month|number|password|file|uang|select|textarea
+     dataOpsi: [nilai => ['data-tanggal' => '2026-12-01', ...]] untuk atribut tambahan per <option>.
+     Tambahkan atribut data-cari pada select agar bisa dicari (public/js/isian.js). --}}
 @php
     $id = $attributes->get('id', 'f-'.str_replace(['.', '[', ']'], '-', $name));
     $kunci = str_replace(['[', ']'], ['.', ''], $name);
@@ -21,17 +23,24 @@
                         @endforeach
                     </optgroup>
                 @else
-                    <option value="{{ $nilai }}" @selected((string) $isi === (string) $nilai)>{{ $teks }}</option>
+                    <option value="{{ $nilai }}" @selected((string) $isi === (string) $nilai) @foreach ($dataOpsi[$nilai] ?? [] as $atr => $isiAtr) {{ $atr }}="{{ $isiAtr }}" @endforeach>{{ $teks }}</option>
                 @endif
             @endforeach
         </select>
     @elseif ($jenis === 'textarea')
         <textarea id="{{ $id }}" name="{{ $name }}" rows="{{ $baris }}" @required($wajib) {{ $attributes->except(['class', 'id']) }} @if ($galat) aria-invalid="true" @endif class="{{ $kelas }} py-2.5">{{ $isi }}</textarea>
+    @elseif ($jenis === 'uang')
+        {{-- Isian uang: awalan Rp, titik ribuan otomatis, dan terbilang (public/js/isian.js) --}}
+        <div class="uang-bungkus relative">
+            <span class="uang-rp">Rp</span>
+            <input id="{{ $id }}" name="{{ $name }}" type="text" @required($wajib) inputmode="numeric" autocomplete="off" placeholder="0" data-uang
+                   value="{{ is_numeric($isi) ? \App\Support\Fungsi::angka($isi) : $isi }}"
+                   {{ $attributes->except(['class', 'id']) }} @if ($galat) aria-invalid="true" @endif class="{{ $kelas }} min-h-11 text-right tabular-nums">
+        </div>
     @else
-        <input id="{{ $id }}" name="{{ $name }}" type="{{ $jenis === 'uang' ? 'text' : $jenis }}" @required($wajib)
-               @if ($jenis === 'uang') inputmode="decimal" placeholder="0" @endif
-               @if (! in_array($jenis, ['password', 'file'], true)) value="{{ $jenis === 'uang' && is_numeric($isi) ? \App\Support\Fungsi::angka($isi) : $isi }}" @endif
-               {{ $attributes->except(['class', 'id']) }} @if ($galat) aria-invalid="true" @endif class="{{ $kelas }} min-h-11 {{ $jenis === 'uang' ? 'text-right tabular-nums' : '' }} {{ $jenis === 'file' ? 'py-2 file:mr-3 file:rounded-lg file:border-0 file:bg-navy-50 file:px-3 file:py-1.5 file:text-navy-700' : '' }}">
+        <input id="{{ $id }}" name="{{ $name }}" type="{{ $jenis }}" @required($wajib)
+               @if (! in_array($jenis, ['password', 'file'], true)) value="{{ $isi }}" @endif
+               {{ $attributes->except(['class', 'id']) }} @if ($galat) aria-invalid="true" @endif class="{{ $kelas }} min-h-11 {{ $jenis === 'file' ? 'py-2 file:mr-3 file:rounded-lg file:border-0 file:bg-navy-50 file:px-3 file:py-1.5 file:text-navy-700' : '' }}">
     @endif
     @if ($galat)
         <p class="pesan-galat" data-galat-server>{{ $galat }}</p>

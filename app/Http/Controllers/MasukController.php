@@ -60,11 +60,66 @@ class MasukController extends Controller
 
     public function keluar(Request $request): RedirectResponse
     {
+        $mitra = (bool) $request->user()?->adalahMitra();
         Auth::logout();
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
-        return redirect()->route('login');
+        // Mitra Binaan kembali ke login Portal Mitra, pegawai ke login Unit TJSL
+        return redirect()->route($mitra ? 'portal.login' : 'login');
+    }
+
+    /* ---------------------------------------------------------------
+     |  Login Portal Mitra Binaan (/mitra/login)
+     |  Memakai tabel users, tetapi hanya menerima peran Mitra Binaan.
+     |  Username Mitra Binaan = nomor kontrak.
+     * --------------------------------------------------------------- */
+
+    public function formMasukMitra(): View
+    {
+        return view('mitra-masuk', ['halaman' => 'masuk']);
+    }
+
+    public function masukMitra(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'no_kontrak' => ['required', 'string', 'max:50'],
+            'password' => ['required', 'string'],
+        ], [
+            'no_kontrak.required' => 'Nomor kontrak wajib diisi.',
+            'password.required' => 'Kata sandi wajib diisi.',
+        ]);
+
+        $kunci = 'mitra|'.Str::lower($data['no_kontrak']).'|'.$request->ip();
+        if (RateLimiter::tooManyAttempts($kunci, 5)) {
+            throw ValidationException::withMessages([
+                'no_kontrak' => 'Terlalu banyak percobaan. Coba lagi dalam '.RateLimiter::availableIn($kunci).' detik.',
+            ]);
+        }
+
+        $pengguna = User::query()->where('username', trim($data['no_kontrak']))->first();
+        if (! $pengguna || ! Hash::check($data['password'], $pengguna->password)) {
+            RateLimiter::hit($kunci, 60);
+            throw ValidationException::withMessages(['password' => 'Nomor kontrak atau kata sandi salah.']);
+        }
+        if (! $pengguna->adalahMitra()) {
+            throw ValidationException::withMessages(['no_kontrak' => 'Akun ini tidak terdaftar sebagai Mitra Binaan.']);
+        }
+        if (! $pengguna->aktif) {
+            throw ValidationException::withMessages(['no_kontrak' => 'Akun Anda nonaktif. Hubungi Unit TJSL PT INTI.']);
+        }
+
+        RateLimiter::clear($kunci);
+        Auth::login($pengguna);
+        $request->session()->regenerate();
+
+        return redirect()->route('portal.index');
+    }
+
+    /** Lupa kata sandi: tidak ada reset otomatis, mitra diarahkan menghubungi Unit TJSL. */
+    public function lupaSandiMitra(): View
+    {
+        return view('mitra-masuk', ['halaman' => 'lupa']);
     }
 
     public function formGantiSandi(): View

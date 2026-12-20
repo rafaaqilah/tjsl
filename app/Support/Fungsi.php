@@ -104,10 +104,21 @@ class Fungsi
      |  KONTRAK DAN JADWAL ANGSURAN
      * ========================================================= */
 
-    /** Jasa total (sen) = pinjaman x persen per tahun x lama/12, dibulatkan ke rupiah. */
+    /**
+     * Jasa administrasi total (sen) sesuai PER-1/MBU/03/2023 Pasal 22 ayat (2):
+     * persen = tingkat jasa EFEKTIF per tahun (ketentuan: 3%). Jasa dihitung seperti pinjaman
+     * efektif (anuitas, jasa dari sisa pokok tiap bulan), lalu totalnya dibagi rata per bulan
+     * = "suku bunga flat (tetap) yang setara dengan 3% efektif per tahun". Dibulatkan ke rupiah.
+     */
     public static function hitungJasa(int $pinjaman, float $persenTahun, int $lamaBulan): int
     {
-        $jasa = $pinjaman * $persenTahun / 100 * $lamaBulan / 12;
+        $n = max(1, $lamaBulan);
+        $r = $persenTahun / 100 / 12;
+        if ($r <= 0 || $pinjaman <= 0) {
+            return 0;
+        }
+        $angsuran = $pinjaman * $r / (1 - (1 + $r) ** -$n);
+        $jasa = $angsuran * $n - $pinjaman;
 
         return (int) (round($jasa / 100) * 100);
     }
@@ -536,7 +547,7 @@ class Fungsi
             throw ValidationException::withMessages(['jumlah' => 'Jumlah cicilan harus lebih dari nol.']);
         }
 
-        return DB::transaction(function () use ($kontrak, $tanggal, $jumlah, $rekening, $keterangan, $referensi, $pengguna, $bagianManual) {
+        $jurnal = DB::transaction(function () use ($kontrak, $tanggal, $jumlah, $rekening, $keterangan, $referensi, $pengguna, $bagianManual) {
             Kontrak::query()->whereKey($kontrak->no_kontrak)->lockForUpdate()->first();
 
             if ($referensi !== null && ($lama = Jurnal::query()->where('referensi', $referensi)->first())) {
@@ -571,6 +582,11 @@ class Fungsi
                 [$akun['lebih_bayar'], 0, $bagian['lebih']],
             ], $pengguna);
         });
+
+        // Pembayaran terakhir: status kontrak / Mitra Binaan otomatis menjadi Lunas
+        self::perbaruiStatusLunas($kontrak);
+
+        return $jurnal;
     }
 
     /**
@@ -594,7 +610,8 @@ class Fungsi
             throw ValidationException::withMessages(['jumlah' => 'Jumlah cicilan harus lebih dari nol.']);
         }
 
-        return DB::transaction(function () use ($jurnal, $kontrak, $tanggal, $jumlah, $keterangan, $referensi, $bagianManual) {
+        $kontrakLama = $jurnal->no_kontrak;
+        $hasil = DB::transaction(function () use ($jurnal, $kontrak, $tanggal, $jumlah, $keterangan, $referensi, $bagianManual) {
             Kontrak::query()->whereIn('no_kontrak', array_filter([$kontrak->no_kontrak, $jurnal->no_kontrak]))->lockForUpdate()->get();
             $jurnal = Jurnal::query()->lockForUpdate()->findOrFail($jurnal->id);
             $rekening = $jurnal->detail()->where('debet', '>', 0)->value('kode_akun') ?? config('tjsl.bank_utama');
@@ -630,6 +647,99 @@ class Fungsi
 
             return $jurnal->fresh(['detail', 'kontrak']);
         });
+
+        // Koreksi cicilan bisa membuat kontrak lunas atau kembali aktif
+        self::perbaruiStatusLunas($kontrak);
+        if ($kontrakLama && $kontrakLama !== $kontrak->no_kontrak && ($lama = Kontrak::find($kontrakLama))) {
+            self::perbaruiStatusLunas($lama);
+        }
+
+        return $hasil;
+    }
+
+    /** Tanggal jatuh tempo kontrak = jatuh tempo angsuran terakhir pada jadwal. */
+    public static function jatuhTempoAkhir(Kontrak $kontrak): ?\Illuminate\Support\Carbon
+    {
+        $jadwal = self::jadwal($kontrak);
+
+        return $jadwal ? end($jadwal)['jatuh_tempo']->copy() : null;
+    }
+
+    /** Tanggal realisasi: isian manual bila ada, selain itu otomatis dari tanggal penyaluran dana. */
+    public static function tanggalRealisasi(Kontrak $kontrak): ?\Illuminate\Support\Carbon
+    {
+        if ($kontrak->tanggal_realisasi) {
+            return $kontrak->tanggal_realisasi->copy();
+        }
+        $tanggal = $kontrak->relationLoaded('penyaluran') ? $kontrak->penyaluran?->tanggal : $kontrak->penyaluran()->value('tanggal');
+
+        return $tanggal ? \Illuminate\Support\Carbon::parse($tanggal) : null;
+    }
+
+    /**
+     * Tanggal mutasi bermasalah: tanggal kontrak mulai masuk kolektibilitas Kurang Lancar
+     * (tunggakan tertua melewati batas Lancar), berlaku sampai Macet. Null bila masih Lancar/lunas.
+     */
+    public static function tanggalBermasalah(array $posisi, string $tanggal): ?\Illuminate\Support\Carbon
+    {
+        $batasLancar = (int) (config('tjsl.kolektibilitas.Lancar.sampai_hari') ?? 30);
+        if (($posisi['telat'] ?? 0) <= $batasLancar || in_array($posisi['kolektibilitas'] ?? '', ['Lancar', 'Lunas', 'Belum Disalurkan'], true)) {
+            return null;
+        }
+
+        return \Illuminate\Support\Carbon::parse($tanggal)->startOfDay()->subDays($posisi['telat'])->addDays($batasLancar + 1);
+    }
+
+    /**
+     * Status kontrak (= status Mitra Binaan) mengikuti pembayaran: Lunas bila pokok dan jasa sudah
+     * terbayar seluruhnya, kembali Aktif bila setelah koreksi ternyata masih ada sisa.
+     * Status "Hapus Buku" diatur manual dan tidak diubah.
+     */
+    public static function perbaruiStatusLunas(Kontrak $kontrak): string
+    {
+        $kontrak = Kontrak::query()->find($kontrak->no_kontrak) ?? $kontrak;
+        if ($kontrak->status === 'Hapus Buku') {
+            return $kontrak->status;
+        }
+        $posisi = self::posisi($kontrak, now()->toDateString());
+        $baru = $posisi['lunas'] ? 'Lunas' : ($kontrak->status === 'Lunas' && $posisi['disalurkan'] ? 'Aktif' : $kontrak->status);
+        if ($baru !== $kontrak->status) {
+            $kontrak->update(['status' => $baru]);
+        }
+
+        return $baru;
+    }
+
+    /** Kolom identitas yang sama antara proposal (kiri) dan kontrak/Mitra Binaan (kanan). */
+    public const IDENTITAS = [
+        'nama' => 'nama_mitra', 'nama_usaha' => 'nama_usaha', 'no_ktp' => 'no_ktp', 'no_telp' => 'no_telp',
+        'alamat' => 'alamat', 'alamat_usaha' => 'alamat_usaha', 'provinsi' => 'provinsi', 'kabupaten' => 'kabupaten', 'sektor' => 'sektor',
+    ];
+
+    /**
+     * Setelah data Mitra Binaan (kontrak) diubah: samakan proposal asal, survei terakhir (mulai usaha),
+     * dan nama akun Portal Mitra supaya data di semua menu tetap sama.
+     */
+    public static function samakanDariKontrak(Kontrak $kontrak): void
+    {
+        if ($kontrak->id_proposal && ($proposal = Proposal::query()->find($kontrak->id_proposal))) {
+            $proposal->update(collect(self::IDENTITAS)->mapWithKeys(fn ($kanan, $kiri) => [$kiri => $kontrak->{$kanan}])->all());
+            if ($kontrak->mulai_usaha && ($survei = $proposal->survei()->orderByDesc('tanggal')->orderByDesc('id')->first())) {
+                $survei->update(['mulai_usaha' => $kontrak->mulai_usaha]);
+            }
+        }
+        User::query()->where('no_kontrak', $kontrak->no_kontrak)->update(['nama' => $kontrak->nama_mitra]);
+    }
+
+    /** Setelah proposal yang sudah berkontrak diubah: samakan data Mitra Binaan (kontrak) dan nama akun Portal Mitra. */
+    public static function samakanDariProposal(Proposal $proposal): void
+    {
+        $kontrak = Kontrak::query()->where('id_proposal', $proposal->id)->first();
+        if (! $kontrak) {
+            return;
+        }
+        $kontrak->update(collect(self::IDENTITAS)->mapWithKeys(fn ($kanan, $kiri) => [$kanan => $proposal->{$kiri}])->all());
+        User::query()->where('no_kontrak', $kontrak->no_kontrak)->update(['nama' => $kontrak->nama_mitra]);
     }
 
     /** Catat penyaluran pinjaman (sekali per kontrak). */
@@ -1486,18 +1596,20 @@ class Fungsi
             return $menu;
         }
 
+        // Urutan mengikuti alur proses bisnis: Proposal → Survei → Kontrak → Jaminan → Mitra Binaan → Akun Mitra → COA
         $menu['Master Data'] = array_values(array_filter([
-            ['Mitra Binaan', 'mitra', 'pengguna'],
             ['Proposal', 'proposal', 'dokumen'],
             ['Survei', 'survei', 'survei'],
             ['Kontrak', 'kontrak', 'kontrak'],
             ['Jaminan', 'jaminan', 'kunci'],
-            ['Penyaluran Dana', 'penyaluran', 'kirim'],
+            ['Mitra Binaan', 'mitra', 'pengguna'],
             ['Akun Mitra Binaan', 'akun-mitra', 'kunci'],
             ['Daftar Akun (COA)', 'akun', 'daftar'],
         ]));
 
+        // Penyaluran Dana dicatat setelah dana benar-benar ditransfer ke Mitra Binaan
         $menu['Transaksi'] = [
+            ['Penyaluran Dana', 'penyaluran', 'kirim'],
             ['Entry Cicilan', 'cicilan', 'uang'],
             ['Verifikasi Konfirmasi', 'verifikasi', 'centang'],
             ['Rekap Penerimaan', 'rekap-penerimaan', 'uang'],

@@ -54,7 +54,28 @@ class PortalMitraController extends Controller
             'kartu' => $kartu,
             'konfirmasi' => Konfirmasi::query()->where('id_user', $pengguna->id)->orderByDesc('created_at')->limit(20)->get(),
             'kritik' => KritikSaran::query()->where('id_user', $pengguna->id)->orderByDesc('created_at')->get(),
+            'ringkasan' => $this->ringkasan($kontrak, $kartu, $pengguna->id),
         ]);
+    }
+
+    /**
+     * Angka tambahan untuk tampilan Beranda (tanpa mengubah rumus Kartu Piutang):
+     * semua angka uang tetap diambil dari Fungsi::kartuPiutang(), di sini hanya diturunkan.
+     */
+    private function ringkasan($kontrak, array $kartu, int $idPengguna): array
+    {
+        $berikut = $kartu['berikutnya'];
+        $tenor = (int) $kontrak->lama_bulan;
+
+        return [
+            // sisa hari = jatuh tempo angsuran berikutnya - hari ini (negatif = sudah lewat)
+            'sisa_hari' => $berikut ? (int) now()->startOfDay()->diffInDays($berikut['jatuh_tempo']->copy()->startOfDay(), false) : null,
+            // persen lunas = angsuran lunas / tenor x 100
+            'persen_angsuran' => $tenor > 0 ? (int) floor($kartu['lunas_ke'] / $tenor * 100) : 0,
+            // angsuran yang konfirmasinya masih menunggu verifikasi Staf Operasional
+            'menunggu_ke' => Konfirmasi::query()->where('id_user', $idPengguna)->where('status', 'Menunggu')
+                ->whereNotNull('angsuran_ke')->pluck('angsuran_ke')->map(fn ($k) => (int) $k)->unique()->values()->all(),
+        ];
     }
 
     public function kirimKonfirmasi(Request $request): RedirectResponse

@@ -20,11 +20,12 @@ class AkunMitraController extends Controller
     {
         $filter = $request->validate([
             'cari' => ['nullable', 'string', 'max:100'],
-            'status' => ['nullable', 'in:belum,aktif,nonaktif'],
+            'status' => ['nullable', 'in:sudah,belum,aktif,nonaktif'],
         ]);
 
         $daftar = Kontrak::query()->cari($filter['cari'] ?? null)->with('pengguna')
             ->when(($filter['status'] ?? null) === 'belum', fn ($q) => $q->doesntHave('pengguna'))
+            ->when(($filter['status'] ?? null) === 'sudah', fn ($q) => $q->has('pengguna'))
             ->when(($filter['status'] ?? null) === 'aktif', fn ($q) => $q->whereHas('pengguna', fn ($u) => $u->where('aktif', true)))
             ->when(($filter['status'] ?? null) === 'nonaktif', fn ($q) => $q->whereHas('pengguna', fn ($u) => $u->where('aktif', false)))
             ->orderBy('no_kontrak')->paginate(30)->withQueryString();
@@ -33,6 +34,12 @@ class AkunMitraController extends Controller
             'daftar' => $daftar,
             'filter' => $filter,
             'belumPunya' => Kontrak::query()->where('status', 'Aktif')->doesntHave('pengguna')->count(),
+            'jumlahAkun' => [
+                'semua' => Kontrak::query()->count(),
+                'sudah' => Kontrak::query()->has('pengguna')->count(),
+                'belum' => Kontrak::query()->doesntHave('pengguna')->count(),
+                'nonaktif' => Kontrak::query()->whereHas('pengguna', fn ($u) => $u->where('aktif', false))->count(),
+            ],
         ]);
     }
 

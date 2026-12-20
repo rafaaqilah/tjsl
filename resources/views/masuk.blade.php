@@ -58,7 +58,10 @@
                     @endif
                 </div>
             </div>
-            <p class="mt-6 text-center text-xs text-navy-200/80">© {{ now()->year }} Unit TJSL PT INTI (Persero)</p>
+            @if ($halaman === 'masuk')
+                <p class="mt-6 text-center text-sm text-navy-100">Mitra Binaan? <a href="{{ route('portal.login') }}" class="font-semibold text-white hover:underline">Masuk lewat Portal Mitra</a></p>
+            @endif
+            <p class="mt-3 text-center text-xs text-navy-200/80">© {{ now()->year }} Unit TJSL PT INTI (Persero)</p>
         </div>
     </main>
     <x-konfirmasi />

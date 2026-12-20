@@ -29,10 +29,17 @@ class JaminanController extends Controller
             ->orderByDesc('tanggal_terima')
             ->paginate(25)->withQueryString();
 
+        // Pilihan kontrak: kontrak aktif yang BELUM punya jaminan (agar daftar tidak menumpuk).
+        // Jaminan tambahan untuk kontrak yang sama ditambahkan lewat tautan "Tambah jaminan lain" (?kontrak=...).
+        $tambahan = $request->string('kontrak')->toString();
+        $pilihanKontrak = Kontrak::query()->where('status', 'Aktif')
+            ->where(fn ($q) => $q->doesntHave('jaminan')->when($tambahan !== '', fn ($w) => $w->orWhere('no_kontrak', $tambahan)))
+            ->orderBy('no_kontrak')->get(['no_kontrak', 'nama_mitra']);
+
         return view('jaminan', [
             'daftarJaminan' => $daftarJaminan,
             'filter' => $filter,
-            'pilihanKontrak' => Kontrak::query()->where('status', 'Aktif')->orderBy('no_kontrak')->get(['no_kontrak', 'nama_mitra']),
+            'pilihanKontrak' => $pilihanKontrak,
         ]);
     }
 
@@ -42,22 +49,64 @@ class JaminanController extends Controller
         return $this->index($request)->with('halaman', 'form');
     }
 
+    /** Form ubah jaminan (tanpa hapus). */
+    public function ubahForm(Request $request, Jaminan $jaminan): View
+    {
+        return $this->index($request)->with(['halaman' => 'form', 'ubah' => $jaminan->load('kontrak')]);
+    }
+
+    private function aturan(): array
+    {
+        return [
+            'jenis' => ['required', 'string', 'max:50'],
+            'tempat_simpan' => ['nullable', 'string', 'max:255'],
+            'alamat_jaminan' => ['nullable', 'string', 'max:255'],
+            'tanggal_terima' => ['required', 'date', 'before_or_equal:today'],
+            'tanggal_kembali' => ['nullable', 'date', 'before_or_equal:today', 'after_or_equal:tanggal_terima'],
+            'keterangan' => ['nullable', 'string', 'max:255'],
+        ];
+    }
+
+    private const PESAN = [
+        'tanggal_terima.before_or_equal' => 'Tanggal masuk tidak boleh melewati hari ini.',
+        'tanggal_kembali.after_or_equal' => 'Tanggal pengambilan tidak boleh sebelum tanggal masuk.',
+        'tanggal_kembali.before_or_equal' => 'Tanggal pengambilan tidak boleh melewati hari ini.',
+    ];
+
+    /** Jaminan baru boleh diambil (dikembalikan) bila kontrak sudah lunas. */
+    private function cekPengambilan(Kontrak $kontrak, ?string $tanggalKembali): ?string
+    {
+        if (! $tanggalKembali) {
+            return null;
+        }
+        $posisi = Fungsi::posisi($kontrak, now()->toDateString());
+
+        return $posisi['lunas'] ? null : "Jaminan belum bisa diambil: kontrak {$kontrak->no_kontrak} masih bersaldo ".Fungsi::rupiah($posisi['saldo_jumlah']).'.';
+    }
+
     public function simpan(Request $request): RedirectResponse
     {
-        $data = $request->validate([
-            'no_kontrak' => ['required', 'exists:kontrak,no_kontrak'],
-            'jenis' => ['required', 'string', 'max:50'],
-            'nomor_dokumen' => ['nullable', 'string', 'max:80'],
-            'atas_nama' => ['nullable', 'string', 'max:100'],
-            'nilai_taksiran' => ['nullable', 'string', 'max:30'],
-            'tanggal_terima' => ['required', 'date', 'before_or_equal:today'],
-            'keterangan' => ['nullable', 'string', 'max:255'],
-        ]);
-        $data['nilai_taksiran'] = $data['nilai_taksiran'] ? Fungsi::desimal(Fungsi::sen($data['nilai_taksiran'])) : null;
+        $data = $request->validate(array_merge(['no_kontrak' => ['required', 'exists:kontrak,no_kontrak']], $this->aturan()), self::PESAN);
+        if ($galat = $this->cekPengambilan(Kontrak::find($data['no_kontrak']), $data['tanggal_kembali'] ?? null)) {
+            return back()->withInput()->withErrors(['tanggal_kembali' => $galat]);
+        }
 
         Jaminan::create($data);
 
-        return redirect()->route('jaminan')->with('sukses', "Jaminan {$data['jenis']} untuk kontrak {$data['no_kontrak']} tersimpan.");
+        return redirect()->route('jaminan')->with('sukses', "Jaminan {$data['jenis']} untuk kontrak {$data['no_kontrak']} berhasil dibuat.")
+            ->with('langkah', [['Tambah jaminan lain untuk kontrak ini', route('jaminan.tambah', ['kontrak' => $data['no_kontrak']])]]);
+    }
+
+    public function ubah(Request $request, Jaminan $jaminan): RedirectResponse
+    {
+        $data = $request->validate($this->aturan(), self::PESAN);
+        if ($galat = $this->cekPengambilan($jaminan->kontrak, $data['tanggal_kembali'] ?? null)) {
+            return back()->withInput()->withErrors(['tanggal_kembali' => $galat]);
+        }
+
+        $jaminan->update($data);
+
+        return redirect()->route('jaminan')->with('sukses', "Jaminan {$jaminan->jenis} kontrak {$jaminan->no_kontrak} diperbarui.");
     }
 
     public function kembalikan(Request $request, Jaminan $jaminan): RedirectResponse
@@ -66,11 +115,19 @@ class JaminanController extends Controller
 
         $posisi = Fungsi::posisi($jaminan->kontrak, now()->toDateString());
         if (! $posisi['lunas']) {
-            return back()->with('galat', "Jaminan belum bisa dikembalikan: kontrak {$jaminan->no_kontrak} masih bersaldo ".Fungsi::rupiah($posisi['saldo_jumlah']).'.');
+            return back()->with('galat', "Jaminan belum bisa diambil: kontrak {$jaminan->no_kontrak} masih bersaldo ".Fungsi::rupiah($posisi['saldo_jumlah']).'.');
         }
 
         $jaminan->update($data);
 
-        return back()->with('sukses', "Jaminan kontrak {$jaminan->no_kontrak} dicatat sudah dikembalikan.");
+        return back()->with('sukses', "Jaminan kontrak {$jaminan->no_kontrak} dicatat sudah diambil (dikembalikan).");
+    }
+
+    /** Detail satu jaminan beserta kontrak dan jaminan lain pada kontrak yang sama. */
+    public function lihat(Jaminan $jaminan): View
+    {
+        $jaminan->load('kontrak.jaminan');
+
+        return view('jaminan-lihat', ['j' => $jaminan, 'k' => $jaminan->kontrak]);
     }
 }

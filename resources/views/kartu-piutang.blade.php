@@ -42,7 +42,7 @@
         <x-kartu rapat>
             <div class="overflow-x-auto">
                 <table class="tabel">
-                    <thead><tr><th>NK</th><th>Nama</th><th>Wilayah</th><th>Sektor</th><th>Thn</th><th class="angka">Pinjaman</th><th class="angka">Angsuran pokok</th><th class="angka">Saldo pokok</th><th class="angka">Saldo jasa</th><th class="angka">Tunggakan</th><th class="angka">Telat</th><th>Kolektibilitas</th><th></th></tr></thead>
+                    <thead><tr><th>NK</th><th>Nama</th><th>Wilayah</th><th>Sektor</th><th>Thn</th><th class="angka">Pinjaman</th><th class="angka">Angsuran pokok</th><th class="angka">Saldo pokok</th><th class="angka">Saldo jasa</th><th class="angka">Tunggakan</th><th class="angka">Telat</th><th>Kolektibilitas</th><th class="aksi">Aksi</th></tr></thead>
                     <tbody>
                         @forelse ($daftar as $b)
                             @php [$k, $p] = [$b['kontrak'], $b['posisi']]; @endphp
@@ -59,7 +59,7 @@
                                 <td class="angka text-inti-700">{{ $p['tunggakan'] ? Fungsi::angka($p['tunggakan']) : '–' }}</td>
                                 <td class="angka">{{ $p['telat'] }}</td>
                                 <td><x-status :nilai="$p['kolektibilitas']" /></td>
-                                <td class="print:hidden"><x-tombol :href="route('kartu-piutang', ['kontrak' => $k->no_kontrak, 'tanggal' => $tanggal])" varian="sekunder" kecil>Kartu</x-tombol></td>
+                                <td class="aksi print:hidden"><x-tombol :href="route('kartu-piutang', ['kontrak' => $k->no_kontrak, 'tanggal' => $tanggal])" varian="sekunder" kecil>Kartu</x-tombol></td>
                             </tr>
                         @empty
                             <tr><td colspan="13" class="py-10 text-center text-slate-500">Tidak ada kontrak pada filter ini.</td></tr>

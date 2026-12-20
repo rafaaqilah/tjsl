@@ -20,7 +20,7 @@
             ] : array_values(array_filter([
                 $pengguna->punyaPeran('Staf Operasional', 'Staf Akuntansi') ? ['Entry Cicilan', 'Catat uang masuk dari Mitra', 'cicilan.tambah', 'uang'] : null,
                 $pengguna->punyaPeran('Staf Akuntansi') ? ['Input Jurnal', 'Jurnal piutang, beban, pendapatan', 'jurnal.tambah', 'buku'] : null,
-                $pengguna->punyaPeran('Staf Operasional') ? ['Entry Mitra Binaan', 'Tambah data mitra & kontrak', 'mitra.tambah', 'pengguna'] : null,
+                $pengguna->punyaPeran('Staf Operasional') ? ['Tambah Kontrak', 'Kontrak baru dari proposal Diterima', 'kontrak.tambah', 'kontrak'] : null,
                 ['Kartu Piutang', 'Saldo per mitra, filter wilayah', 'kartu-piutang', 'kartu'],
                 $pengguna->punyaPeran('Staf Akuntansi', 'Manager') ? ['Neraca Saldo', 'Bahan penyusunan laporan keuangan', 'neraca-saldo', 'timbangan'] : null,
                 ['Kolektibilitas', 'Kategori per mitra & wilayah', 'kolektibilitas', 'grafik'],

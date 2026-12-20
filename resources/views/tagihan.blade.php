@@ -176,7 +176,7 @@
     @elseif ($tab === 'surat')
         <x-kartu rapat judul="Surat tagih yang diterbitkan">
             <table class="tabel">
-                <thead><tr><th>Nomor surat</th><th>Tanggal</th><th>NK</th><th>Mitra</th><th>Surat ke</th><th class="angka">Tunggakan</th><th class="angka">Telat</th><th>Kolektibilitas</th><th></th></tr></thead>
+                <thead><tr><th>Nomor surat</th><th>Tanggal</th><th>NK</th><th>Mitra</th><th>Surat ke</th><th class="angka">Tunggakan</th><th class="angka">Telat</th><th>Kolektibilitas</th><th class="aksi">Aksi</th></tr></thead>
                 <tbody>
                     @forelse ($suratTerbit as $s)
                         <tr>
@@ -188,7 +188,7 @@
                             <td class="angka">{{ Fungsi::angka($s->tunggakan) }}</td>
                             <td class="angka">{{ $s->telat }} hr</td>
                             <td><x-status :nilai="$s->kolektibilitas" /></td>
-                            <td><x-tombol :href="route('tagihan.cetak', $s)" varian="sekunder" kecil ikon="cetak">Cetak</x-tombol></td>
+                            <td class="aksi"><x-tombol :href="route('tagihan.cetak', $s)" varian="sekunder" kecil ikon="cetak">Cetak</x-tombol></td>
                         </tr>
                     @empty
                         <tr><td colspan="9" class="py-10 text-center text-slate-500">Belum ada surat tagih yang diterbitkan.</td></tr>
