@@ -77,12 +77,15 @@
     <div class="mb-6"><x-tombol :href="route('tagihan')" varian="sekunder" ikon="kembali">Kembali ke daftar tunggakan</x-tombol></div>
     <div class="grid gap-6 xl:grid-cols-3">
         <x-kartu judul="Catat penagihan" keterangan="Hasil menghubungi Mitra Binaan lewat WhatsApp, telepon, atau kunjungan" class="xl:col-span-2">
-            <form method="POST" action="{{ route('tagihan.catat') }}" class="grid gap-4 md:grid-cols-2" data-judul="Simpan catatan penagihan?" data-konfirmasi="Catatan akan tampil di monitoring penagihan dan riwayat kartu piutang.">
+            <form method="POST" action="{{ route('tagihan.catat') }}" enctype="multipart/form-data" class="grid gap-4 md:grid-cols-2" data-judul="Simpan catatan penagihan?" data-konfirmasi="Catatan akan tampil di monitoring penagihan dan riwayat kartu piutang."
+                  x-data="{ cara: {{ Js::from(old('cara', 'WhatsApp')) }} }">
                 @csrf
                 <input type="hidden" name="no_kontrak" value="{{ $kontrak->no_kontrak }}">
-                <x-field name="cara" label="Cara penagihan" jenis="select" wajib :kosong="false" :opsi="['WhatsApp' => 'WhatsApp', 'Telepon' => 'Telepon', 'Kunjungan' => 'Kunjungan']" />
+                <x-field name="cara" label="Cara penagihan" jenis="select" wajib :kosong="false" :opsi="['WhatsApp' => 'WhatsApp', 'Telepon' => 'Telepon', 'Kunjungan' => 'Kunjungan']" x-model="cara" />
                 <x-field name="tanggal" label="Tanggal" jenis="date" wajib :value="now()->toDateString()" :max="now()->toDateString()" />
                 <x-field name="hasil" label="Hasil / tanggapan mitra" class="md:col-span-2" placeholder="mis. dibaca, janji transfer minggu ini" />
+                <x-unggah-bukti class="md:col-span-2" wajib="cara === 'Kunjungan' || cara === 'Surat'"
+                    bantuan="({ WhatsApp: 'Unggah tangkapan layar percakapan', Telepon: 'Unggah tangkapan layar log panggilan (opsional)', Surat: 'Unggah scan/foto surat tagihan yang dikirim', Kunjungan: 'Unggah foto kunjungan atau berita acara' })[cara] || ''" />
                 <x-field name="janji_bayar" label="Janji bayar (opsional)" jenis="date" />
                 <div class="flex items-end justify-end gap-3"><x-tombol :href="route('tagihan')" varian="sekunder">Batal</x-tombol><x-tombol type="submit" ikon="centang">Simpan</x-tombol></div>
             </form>
@@ -97,7 +100,7 @@
             <p class="mt-4 text-xs font-semibold uppercase tracking-wide text-slate-500">Riwayat terakhir</p>
             <ul class="mt-2 space-y-1 text-sm">
                 @forelse ($riwayatKontrak as $r)
-                    <li>{{ Fungsi::tanggal($r->tanggal) }} · {{ $r->cara }}@if ($r->hasil) · <span class="text-slate-500">{{ $r->hasil }}</span>@endif</li>
+                    <li class="flex items-start justify-between gap-2"><span>{{ Fungsi::tanggal($r->tanggal) }} · {{ $r->cara }}@if ($r->hasil) · <span class="text-slate-500">{{ $r->hasil }}</span>@endif</span><x-lampiran-bukti :bukti="$r->bukti" /></li>
                 @empty
                     <li class="text-slate-500">Belum ada.</li>
                 @endforelse
@@ -174,9 +177,11 @@
             </div>
         </x-kartu>
     @elseif ($tab === 'surat')
+        @php $opsSurat = auth()->user()->punyaPeran('Staf Operasional'); @endphp
         <x-kartu rapat judul="Surat tagih yang diterbitkan">
+            <div class="overflow-x-auto">
             <table class="tabel">
-                <thead><tr><th>Nomor surat</th><th>Tanggal</th><th>NK</th><th>Mitra</th><th>Surat ke</th><th class="angka">Tunggakan</th><th class="angka">Telat</th><th>Kolektibilitas</th><th class="aksi">Aksi</th></tr></thead>
+                <thead><tr><th>Nomor surat</th><th>Tanggal</th><th>NK</th><th>Mitra</th><th>Surat ke</th><th class="angka">Tunggakan</th><th class="angka">Telat</th><th>Kolektibilitas</th><th>Bukti</th><th class="aksi">Aksi</th></tr></thead>
                 <tbody>
                     @forelse ($suratTerbit as $s)
                         <tr>
@@ -188,13 +193,41 @@
                             <td class="angka">{{ Fungsi::angka($s->tunggakan) }}</td>
                             <td class="angka">{{ $s->telat }} hr</td>
                             <td><x-status :nilai="$s->kolektibilitas" /></td>
-                            <td class="aksi"><x-tombol :href="route('tagihan.cetak', $s)" varian="sekunder" kecil ikon="cetak">Cetak</x-tombol></td>
+                            <td class="whitespace-nowrap">@if ($s->bukti->isNotEmpty())<x-lampiran-bukti :bukti="$s->bukti" />@else<x-status nilai="Menunggu">Belum ada bukti</x-status>@endif</td>
+                            <td class="aksi" x-data="{ unggah: {{ (int) old('id_bukti') === $s->id ? 'true' : 'false' }} }">
+                                <div class="rp-aksi">
+                                    <x-tombol :href="route('tagihan.cetak', $s)" varian="sekunder" kecil ikon="cetak">Cetak</x-tombol>
+                                    @if ($opsSurat && $s->bukti->count() < \App\Http\Requests\CatatPenagihanRequest::MAKS_FILE)
+                                        <x-tombol type="button" varian="sekunder" kecil ikon="tambah" x-on:click="unggah = true">Unggah bukti</x-tombol>
+                                    @endif
+                                </div>
+                                @if ($opsSurat)
+                                    <div x-show="unggah" x-cloak class="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto p-4" style="background: rgba(15, 23, 42, .55); white-space: normal; text-align: left" x-on:click.self="unggah = false" x-on:keydown.escape.window="unggah = false">
+                                        <div class="w-full rounded-3xl bg-white shadow-2xl" style="max-width: 560px; margin: 3rem 0" role="dialog" aria-modal="true">
+                                            <div class="border-b border-slate-100 px-6 py-4">
+                                                <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Unggah bukti surat tagih</p>
+                                                <p class="text-base font-bold text-navy-800">{{ $s->nomor_surat }} · {{ $s->kontrak->nama_mitra }}</p>
+                                            </div>
+                                            <form method="POST" action="{{ route('tagihan.bukti.unggah', $s) }}" enctype="multipart/form-data" class="p-6" style="display:block" data-tanpa-konfirmasi x-data="{ kirim: false }" x-on:submit="kirim = true">
+                                                @csrf
+                                                <input type="hidden" name="id_bukti" value="{{ $s->id }}">
+                                                <x-unggah-bukti label="Bukti surat tagih" wajib="true" :sudah-ada="$s->bukti->count()" bantuan="'Unggah scan/foto surat tagihan yang dikirim'" />
+                                                <div class="mt-5 flex justify-end gap-3">
+                                                    <x-tombol type="button" varian="sekunder" x-on:click="unggah = false">Batal</x-tombol>
+                                                    <x-tombol type="submit" ikon="centang" x-bind:disabled="kirim">Simpan bukti</x-tombol>
+                                                </div>
+                                            </form>
+                                        </div>
+                                    </div>
+                                @endif
+                            </td>
                         </tr>
                     @empty
-                        <tr><td colspan="9" class="py-10 text-center text-slate-500">Belum ada surat tagih yang diterbitkan.</td></tr>
+                        <tr><td colspan="10" class="py-10 text-center text-slate-500">Belum ada surat tagih yang diterbitkan.</td></tr>
                     @endforelse
                 </tbody>
             </table>
+            </div>
             <div class="px-6 py-4">{{ $suratTerbit->links() }}</div>
         </x-kartu>
     @else
@@ -209,7 +242,7 @@
                             <td>{{ $r->no_kontrak }}</td>
                             <td>{{ $r->kontrak->nama_mitra }}</td>
                             <td class="angka">{{ Fungsi::angka($r->tunggakan) }}</td>
-                            <td class="max-w-64 text-xs">{{ $r->hasil ?? '–' }}</td>
+                            <td class="max-w-64 text-xs">{{ $r->hasil ?? '–' }}@if ($r->bukti->isNotEmpty())<div class="mt-1"><x-lampiran-bukti :bukti="$r->bukti" /></div>@endif</td>
                             <td class="whitespace-nowrap">{{ $r->janji_bayar ? Fungsi::tanggal($r->janji_bayar) : '–' }}</td>
                             <td class="text-xs text-slate-500">{{ $r->pembuat?->nama }}</td>
                         </tr>

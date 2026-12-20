@@ -2,13 +2,19 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\CatatPenagihanRequest;
+use App\Http\Requests\UnggahBuktiPenagihanRequest;
+use App\Models\BuktiPenagihan;
 use App\Models\Kontrak;
 use App\Models\Penagihan;
 use App\Support\Fungsi;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
@@ -39,8 +45,8 @@ class TagihanController extends Controller
         return view('tagihan', [
             'menunggak' => $menunggak,
             'terakhir' => $terakhir,
-            'suratTerbit' => Penagihan::query()->where('cara', 'Surat')->with('kontrak')->orderByDesc('tanggal')->orderByDesc('id')->paginate(20, ['*'], 'hal_surat')->withQueryString(),
-            'riwayat' => Penagihan::query()->with(['kontrak', 'pembuat'])->orderByDesc('tanggal')->orderByDesc('id')->paginate(25, ['*'], 'hal_riwayat')->withQueryString(),
+            'suratTerbit' => Penagihan::query()->where('cara', 'Surat')->with(['kontrak', 'bukti'])->orderByDesc('tanggal')->orderByDesc('id')->paginate(20, ['*'], 'hal_surat')->withQueryString(),
+            'riwayat' => Penagihan::query()->with(['kontrak', 'pembuat', 'bukti'])->orderByDesc('tanggal')->orderByDesc('id')->paginate(25, ['*'], 'hal_riwayat')->withQueryString(),
             'filter' => $filter,
             'tab' => $filter['tab'] ?? 'tunggakan',
         ]);
@@ -53,31 +59,88 @@ class TagihanController extends Controller
             'formCatat' => true,
             'kontrak' => $kontrak,
             'posisi' => Fungsi::posisi($kontrak, now()->toDateString()),
-            'riwayatKontrak' => Penagihan::query()->where('no_kontrak', $kontrak->no_kontrak)->orderByDesc('tanggal')->orderByDesc('id')->limit(10)->get(),
+            'riwayatKontrak' => Penagihan::query()->with('bukti')->where('no_kontrak', $kontrak->no_kontrak)->orderByDesc('tanggal')->orderByDesc('id')->limit(10)->get(),
         ]);
     }
 
-    /** Catat penagihan lewat WhatsApp, telepon, atau kunjungan. */
-    public function catat(Request $request): RedirectResponse
+    /** Catat penagihan lewat WhatsApp, telepon, atau kunjungan, beserta bukti penagihan. */
+    public function catat(CatatPenagihanRequest $request): RedirectResponse
     {
-        $data = $request->validate([
-            'no_kontrak' => ['required', 'exists:kontrak,no_kontrak'],
-            'cara' => ['required', Rule::in(['WhatsApp', 'Telepon', 'Kunjungan'])],
-            'tanggal' => ['required', 'date', 'before_or_equal:today'],
-            'hasil' => ['nullable', 'string', 'max:255'],
-            'janji_bayar' => ['nullable', 'date', 'after_or_equal:tanggal'],
-        ]);
-
+        $data = collect($request->validated())->except('bukti')->all();
         $kontrak = Kontrak::findOrFail($data['no_kontrak']);
         $posisi = Fungsi::posisi($kontrak, $data['tanggal']);
-        Penagihan::create($data + [
-            'tunggakan' => Fungsi::desimal($posisi['tunggakan']),
-            'telat' => $posisi['telat'],
-            'kolektibilitas' => $posisi['kolektibilitas'],
-            'dibuat_oleh' => $request->user()->id,
-        ]);
+
+        // Data penagihan + file bukti dalam satu transaksi: bila unggah gagal, penagihan tidak tersimpan
+        $this->dalamTransaksi(function (array &$tersimpan) use ($data, $posisi, $request) {
+            $penagihan = Penagihan::create($data + [
+                'tunggakan' => Fungsi::desimal($posisi['tunggakan']),
+                'telat' => $posisi['telat'],
+                'kolektibilitas' => $posisi['kolektibilitas'],
+                'dibuat_oleh' => $request->user()->id,
+            ]);
+            $this->simpanBukti($penagihan, $request->file('bukti', []), $request->user()->id, $tersimpan);
+        });
 
         return redirect()->route('tagihan')->with('sukses', "Penagihan {$data['cara']} ke {$kontrak->nama_mitra} ({$kontrak->no_kontrak}) tercatat.");
+    }
+
+    /** Unggah bukti untuk penagihan yang sudah ada (scan/foto surat tagih yang dikirim). */
+    public function unggahBukti(UnggahBuktiPenagihanRequest $request, Penagihan $penagihan): RedirectResponse
+    {
+        $this->dalamTransaksi(function (array &$tersimpan) use ($penagihan, $request) {
+            $this->simpanBukti($penagihan, $request->file('bukti', []), $request->user()->id, $tersimpan);
+        });
+
+        return back()->with('sukses', 'Bukti '.($penagihan->nomor_surat ? 'surat '.$penagihan->nomor_surat : 'penagihan').' berhasil diunggah.');
+    }
+
+    /** Buka/unduh file bukti penagihan (hanya pegawai Unit TJSL, dibatasi middleware route). */
+    public function lihatBukti(BuktiPenagihan $bukti): \Symfony\Component\HttpFoundation\StreamedResponse
+    {
+        $disk = Storage::disk('penagihan');
+        abort_unless($disk->exists($bukti->path), 404, 'File bukti tidak ditemukan.');
+
+        return $disk->response($bukti->path, $bukti->nama_file, ['Content-Type' => $bukti->mime]);
+    }
+
+    /**
+     * Jalankan simpan data + file dalam satu DB transaction. File yang sudah tertulis
+     * dihapus lagi bila terjadi kegagalan, supaya tidak ada file yatim.
+     */
+    private function dalamTransaksi(callable $kerja): void
+    {
+        $tersimpan = [];
+        try {
+            DB::transaction(function () use ($kerja, &$tersimpan) {
+                $kerja($tersimpan);
+            });
+        } catch (\Throwable $e) {
+            if ($tersimpan) {
+                Storage::disk('penagihan')->delete($tersimpan);
+            }
+            report($e);
+            throw ValidationException::withMessages(['bukti' => 'Bukti penagihan gagal disimpan, data penagihan tidak dicatat. Silakan coba lagi.']);
+        }
+    }
+
+    /** @param  array<int, UploadedFile>  $files  @param  array<int, string>  $tersimpan */
+    private function simpanBukti(Penagihan $penagihan, array $files, ?int $idUser, array &$tersimpan): void
+    {
+        foreach ($files as $file) {
+            $path = $file->store((string) $penagihan->id, 'penagihan');
+            if (! $path) {
+                throw new \RuntimeException('Gagal menyimpan file bukti penagihan.');
+            }
+            $tersimpan[] = $path;
+            BuktiPenagihan::create([
+                'id_penagihan' => $penagihan->id,
+                'nama_file' => mb_substr($file->getClientOriginalName(), 0, 255),
+                'path' => $path,
+                'mime' => $file->getMimeType() ?: $file->getClientMimeType(),
+                'ukuran' => $file->getSize(),
+                'diunggah_oleh' => $idUser,
+            ]);
+        }
     }
 
     /** Terbitkan surat tagih bernomor untuk satu kontrak. */

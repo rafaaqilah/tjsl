@@ -36,6 +36,14 @@ return [
             'throw' => true,
         ],
 
+        // Bukti penagihan (WhatsApp, telepon, kunjungan, surat tagih): storage/app/private/penagihan/{id_penagihan}/
+        'penagihan' => [
+            'driver' => 'local',
+            'root' => storage_path('app/private/penagihan'),
+            'visibility' => 'private',
+            'throw' => true,
+        ],
+
         'public' => [
             'driver' => 'local',
             'root' => storage_path('app/public'),

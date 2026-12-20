@@ -348,6 +348,41 @@ class Penagihan extends Model
     {
         return $this->belongsTo(User::class, 'dibuat_oleh');
     }
+
+    public function bukti(): HasMany
+    {
+        return $this->hasMany(BuktiPenagihan::class, 'id_penagihan')->orderBy('id');
+    }
+}
+
+/** Lampiran bukti penagihan (file di disk privat "penagihan"). */
+class BuktiPenagihan extends Model
+{
+    public const UPDATED_AT = null;
+
+    protected $table = 'bukti_penagihan';
+
+    protected $fillable = ['id_penagihan', 'nama_file', 'path', 'mime', 'ukuran', 'diunggah_oleh'];
+
+    protected function casts(): array
+    {
+        return ['ukuran' => 'integer'];
+    }
+
+    public function penagihan(): BelongsTo
+    {
+        return $this->belongsTo(Penagihan::class, 'id_penagihan');
+    }
+
+    public function pengunggah(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'diunggah_oleh');
+    }
+
+    public function gambar(): bool
+    {
+        return str_starts_with($this->mime, 'image/');
+    }
 }
 
 class Penyaluran extends Model

@@ -82,6 +82,7 @@ Route::middleware("akses:{$ops},{$akt},{$adm}")->group(function () {
 Route::middleware("akses:{$ops},{$akt},{$mgr}")->group(function () {
     Route::get('/jurnal', [JurnalController::class, 'index'])->name('jurnal');
     Route::get('/kartu-piutang', [KartuPiutangController::class, 'index'])->name('kartu-piutang');
+    Route::get('/tagihan/bukti/{bukti}', [TagihanController::class, 'lihatBukti'])->whereNumber('bukti')->name('tagihan.bukti.lihat');
     Route::get('/buku-besar', [BukuBesarController::class, 'index'])->name('buku-besar');
     Route::get('/neraca-saldo', [NeracaSaldoController::class, 'index'])->name('neraca-saldo');
     Route::get('/rekap-penerimaan', [RekapPenerimaanController::class, 'index'])->name('rekap-penerimaan');
@@ -153,6 +154,7 @@ Route::middleware("akses:{$ops}")->group(function () {
     Route::post('/verifikasi/{konfirmasi}/tolak', [VerifikasiController::class, 'tolak'])->name('verifikasi.tolak');
     Route::put('/kritik-saran/{kritik}', [KritikSaranController::class, 'tanggapi'])->name('kritik-saran.tanggapi');
     Route::post('/tagihan/catat', [TagihanController::class, 'catat'])->name('tagihan.catat');
+    Route::post('/tagihan/{penagihan}/bukti', [TagihanController::class, 'unggahBukti'])->whereNumber('penagihan')->name('tagihan.bukti.unggah');
     Route::post('/tagihan/surat', [TagihanController::class, 'terbitkan'])->name('tagihan.surat');
 });
 
