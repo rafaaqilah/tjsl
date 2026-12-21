@@ -16,12 +16,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{{ $lupa ? 'Lupa Kata Sandi' : 'Masuk' }} · Portal Mitra Binaan TJSL PT INTI</title>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
-    {{-- Font Poppins: bersih dan ramah. Bila tidak ada internet, otomatis memakai Plus Jakarta Sans bawaan aplikasi. --}}
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
     <style>
-        .pm-halaman, .pm-halaman input, .pm-halaman button { font-family: 'Poppins', 'Plus Jakarta Sans Variable', ui-sans-serif, system-ui, sans-serif; }
+        .pm-halaman, .pm-halaman input, .pm-halaman button { font-family: 'Plus Jakarta Sans Variable', ui-sans-serif, system-ui, sans-serif; }
         .pm-halaman {
             position: relative;
             min-height: 100vh;
@@ -32,7 +28,7 @@
                 radial-gradient(ellipse 45% 55% at 100% 100%, rgba(30, 86, 170, .55) 0%, rgba(30, 86, 170, 0) 70%),
                 linear-gradient(160deg, #182765 0%, #16215A 45%, #1A2D72 100%);
             background-attachment: fixed;
-            font-family: 'Poppins', 'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
+            font-family: 'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
             color: #14215A;
         }
 
@@ -58,6 +54,7 @@
             width: 100%;
             max-width: 1140px;
             min-height: 660px;
+            border-top-left-radius: 28px;
             overflow: hidden;
             border-radius: 28px;
             background: #fff;
@@ -71,20 +68,25 @@
             width: 545px;
             flex-shrink: 0;
             overflow: hidden;
-            background: linear-gradient(150deg, #1B2A6B 0%, #1D3F92 52%, #13A8E0 100%);
+            background: linear-gradient(160deg, #1B2A6B 0%, #1C3580 45%, #1A4FA3 100%);
             color: #fff;
         }
-        .pm-kiri-garis, .pm-kiri-bawah, .pm-kiri-tepi { position: absolute; pointer-events: none; }
-        .pm-kiri-garis { inset: 0; width: 100%; height: 100%; }
-        .pm-kiri-bawah { left: 0; right: 0; bottom: 0; width: 100%; height: 190px; }
-        .pm-kiri-tepi { top: 0; right: -1px; height: 100%; width: 80px; }
+        .pm-kiri-kisi, .pm-kiri-cahaya { position: absolute; inset: 0; pointer-events: none; }
+        .pm-kiri-kisi {
+            background-image:
+                linear-gradient(rgba(255, 255, 255, .045) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(255, 255, 255, .045) 1px, transparent 1px);
+            background-size: 44px 44px;
+        }
+        .pm-kiri-cahaya { background: radial-gradient(ellipse 60% 45% at 92% 100%, rgba(19, 150, 224, .75) 0%, rgba(19, 150, 224, 0) 70%); }
+        .pm-kiri-garis-bawah { display: block; margin-top: auto; height: 1px; width: 100%; background: rgba(255, 255, 255, .22); }
         .pm-kiri-isi {
             position: relative;
             z-index: 1;
             display: flex;
             height: 100%;
             flex-direction: column;
-            padding: 52px 84px 56px 56px;
+            padding: 44px 48px 44px 48px;
         }
         .pm-logo {
             display: inline-flex;
@@ -97,47 +99,44 @@
         }
         .pm-logo img { height: 30px; width: auto; }
         .pm-label {
-            margin-top: auto;
-            font-size: 15px;
-            font-weight: 600;
-            letter-spacing: .2em;
+            margin-top: 76px;
+            font-size: 13px;
+            font-weight: 700;
+            letter-spacing: .22em;
             text-transform: uppercase;
             color: #9FE0FB;
         }
         .pm-judul-besar {
             margin-top: 14px;
-            font-size: 31px;
-            font-weight: 700;
-            line-height: 1.25;
-            letter-spacing: -.015em;
+            font-size: 38px;
+            font-weight: 800;
+            line-height: 1.18;
+            letter-spacing: -.025em;
         }
-        .pm-program { margin-top: 18px; font-size: 15px; font-weight: 500; }
-        .pm-unit { margin-top: 4px; font-size: 14px; color: #BFE9FB; }
-        .pm-fitur { margin-top: 30px; display: grid; gap: 14px; max-width: 340px; }
+        .pm-program { margin-top: 22px; font-size: 17px; font-weight: 600; }
+        .pm-unit { margin-top: 10px; font-size: 15px; color: #9FE0FB; }
+        .pm-fitur { margin: 34px 0 48px; display: grid; gap: 12px; max-width: 290px; }
         .pm-fitur-item {
             display: flex;
             align-items: center;
             gap: 14px;
-            border-radius: 16px;
-            border: 1px solid rgba(255, 255, 255, .32);
-            background: linear-gradient(90deg, rgba(255, 255, 255, .2), rgba(255, 255, 255, .1));
-            padding: 13px 18px 13px 14px;
+            border-radius: 14px;
+            border: 1px solid rgba(255, 255, 255, .2);
+            background: rgba(255, 255, 255, .12);
+            padding: 10px 16px 10px 12px;
             font-size: 15px;
-            font-weight: 600;
-            box-shadow: 0 10px 24px -14px rgba(8, 18, 60, .65), inset 0 1px 0 rgba(255, 255, 255, .18);
-            backdrop-filter: blur(4px);
+            font-weight: 500;
         }
         .pm-fitur-ikon {
             display: flex;
-            height: 40px;
-            width: 40px;
+            height: 34px;
+            width: 34px;
             flex-shrink: 0;
             align-items: center;
             justify-content: center;
-            border-radius: 11px;
+            border-radius: 9px;
             background: #fff;
-            color: #1D3F92;
-            box-shadow: 0 6px 14px -6px rgba(8, 18, 60, .5);
+            color: #1B2A6B;
         }
 
         /* Panel kanan (form) */
@@ -148,14 +147,14 @@
             justify-content: center;
             padding: 48px 28px;
         }
-        .pm-form { width: 100%; max-width: 420px; }
+        .pm-form { width: 100%; max-width: 480px; }
         .pm-logo-hp { display: flex; justify-content: center; margin-bottom: 28px; }
         .pm-logo-hp img { height: 40px; width: auto; }
         .pm-label-hp { margin-bottom: 8px; text-align: center; font-size: 11px; font-weight: 700; letter-spacing: .22em; text-transform: uppercase; color: #0E8CC0; }
-        .pm-judul { font-size: 28px; font-weight: 700; line-height: 1.25; letter-spacing: -.01em; color: #14215A; }
-        .pm-sub { margin-top: 8px; font-size: 14px; line-height: 1.6; color: #6B7A90; }
+        .pm-judul { font-size: 34px; font-weight: 800; line-height: 1.2; letter-spacing: -.025em; color: #14215A; }
+        .pm-sub { margin-top: 10px; font-size: 15px; line-height: 1.6; color: #6B7A90; }
 
-        .pm-grup { margin-top: 22px; }
+        .pm-grup { margin-top: 30px; }
         .pm-grup + .pm-grup { margin-top: 18px; }
         .pm-grup label { display: block; margin-bottom: 8px; font-size: 14px; font-weight: 600; color: #14215A; }
         .pm-ikon-kiri {
@@ -173,7 +172,7 @@
             height: 54px;
             width: 100%;
             border-radius: 14px;
-            border: 1.5px solid #A7B4C8;
+            border: 1px solid #D5DCE6;
             background: #fff !important;
             padding: 0 16px 0 50px;
             font-size: 15px;
@@ -183,8 +182,8 @@
             transition: border-color .15s, box-shadow .15s;
         }
         .pm-input::placeholder { color: #94A3B8; font-weight: 500; }
-        .pm-input:hover { border-color: #93A3BB; }
-        .pm-input:focus { border: 2px solid #1B2A6B; box-shadow: 0 0 0 4px rgba(27, 42, 107, .1); }
+        .pm-input:hover { border-color: #B6C2D3; }
+        .pm-input:focus { border: 1.5px solid #1B2A6B; box-shadow: 0 0 0 4px rgba(27, 42, 107, .08); }
         .pm-input.pm-sandi { padding-right: 54px; }
         .pm-input[aria-invalid='true'] { border: 2px solid #DC2626; }
         .pm-lihat {
@@ -202,8 +201,8 @@
         }
         .pm-lihat:hover { background: #F1F5F9; color: #1B2A6B; }
 
-        .pm-lupa { margin-top: 12px; text-align: right; }
-        .pm-tautan { font-size: 13px; font-weight: 600; color: #0E8CC0; }
+        .pm-lupa { margin-top: 14px; text-align: right; }
+        .pm-tautan { font-size: 14px; font-weight: 700; color: #0E8CC0; }
         .pm-tautan:hover { text-decoration: underline; }
 
         .pm-tombol {
@@ -215,21 +214,21 @@
             justify-content: center;
             gap: 10px;
             border-radius: 14px;
-            background: linear-gradient(90deg, #1B2A6B 0%, #1F4AA0 55%, #13A8E0 100%);
-            font-size: 15px;
-            font-weight: 600;
+            background: linear-gradient(90deg, #1B2A6B 0%, #1E4596 55%, #158AD0 100%);
+            font-size: 16px;
+            font-weight: 700;
             letter-spacing: .01em;
             color: #fff;
-            box-shadow: 0 14px 26px -14px rgba(27, 42, 107, .7);
+            box-shadow: 0 18px 30px -16px rgba(27, 42, 107, .75);
             transition: filter .15s, transform .15s;
         }
         .pm-tombol:hover { filter: brightness(1.07); }
         .pm-tombol:active { transform: translateY(1px); }
         .pm-tombol:disabled { opacity: .7; cursor: wait; }
 
-        .pm-pemisah { margin: 30px 0 22px; height: 1px; background: #E8EDF4; }
-        .pm-bantuan { display: flex; align-items: center; gap: 14px; font-size: 13px; line-height: 1.55; color: #6B7A90; }
-        .pm-bantuan strong { color: #14215A; font-weight: 600; white-space: nowrap; }
+        .pm-pemisah { margin: 24px 0 26px; height: 1px; background: #EEF1F6; }
+        .pm-bantuan { display: flex; align-items: center; gap: 12px; font-size: 13.5px; line-height: 1.55; color: #6B7A90; }
+        .pm-bantuan strong { color: #14215A; font-weight: 700; white-space: nowrap; }
         .pm-bantuan a:hover strong { text-decoration: underline; }
         .pm-telepon {
             display: flex;
@@ -239,7 +238,7 @@
             align-items: center;
             justify-content: center;
             border-radius: 9999px;
-            background: #E3F5FD;
+            background: #EAF6FD;
             color: #0E8CC0;
         }
 
@@ -274,9 +273,9 @@
 
         /* Layar lebar: panel kiri tampil */
         @media (min-width: 1024px) {
-            .pm-kiri { display: block; }
+            .pm-kiri { display: block; width: 47.5%; }
             .pm-logo-hp, .pm-label-hp { display: none; }
-            .pm-kanan { padding: 56px 64px 56px 72px; }
+            .pm-kanan { padding: 56px 64px; }
         }
         /* Layar HP: kartu menjadi form penuh */
         @media (max-width: 639px) {
@@ -292,25 +291,9 @@
         <div class="pm-kartu">
             {{-- PANEL KIRI --}}
             <aside class="pm-kiri" aria-hidden="true">
-                {{-- Garis-garis gelombang putih samar --}}
-                <svg class="pm-kiri-garis" viewBox="0 0 560 660" preserveAspectRatio="none">
-                    @for ($i = 0; $i < 16; $i++)
-                        <path d="M0 {{ 290 + $i * 16 }} C 93 {{ 280 + $i * 16 }}, 187 {{ 280 + $i * 16 }}, 280 {{ 290 + $i * 16 }} S 467 {{ 300 + $i * 16 }}, 560 {{ 290 + $i * 16 }}"
-                              fill="none" stroke="#ffffff" stroke-opacity="{{ 0.05 + ($i % 3) * 0.015 }}" stroke-width="1.2" />
-                    @endfor
-                </svg>
-
-                {{-- Gelombang cyan berlapis di bawah panel (bentuk sama dengan gelombang latar) --}}
-                <svg class="pm-kiri-bawah" viewBox="0 0 560 190" preserveAspectRatio="none">
-                    <path d="M0 66 C 93 56, 187 56, 280 66 S 467 76, 560 66 L560 190 L0 190 Z" fill="#13A8E0" fill-opacity=".22" />
-                    <path d="M0 108 C 93 116, 187 116, 280 108 S 467 100, 560 108 L560 190 L0 190 Z" fill="#13A8E0" fill-opacity=".38" />
-                    <path d="M0 146 C 93 139, 187 139, 280 146 S 467 153, 560 146 L560 190 L0 190 Z" fill="#13A8E0" fill-opacity=".7" />
-                </svg>
-
-                {{-- Tepi kanan bergelombang: pemisah dengan form --}}
-                <svg class="pm-kiri-tepi" viewBox="0 0 80 660" preserveAspectRatio="none">
-                    <path d="M80 0 L44 0 C 32 80, 66 170, 74 284 C 82 410, 8 450, 9 545 C 10 605, 24 640, 30 660 L80 660 Z" fill="#ffffff" />
-                </svg>
+                {{-- Pola kisi halus dan cahaya biru muda di sudut bawah --}}
+                <span class="pm-kiri-kisi"></span>
+                <span class="pm-kiri-cahaya"></span>
 
                 <div class="pm-kiri-isi">
                     <span class="pm-logo"><img src="{{ asset('img/logo-inti.png') }}" alt="PT INTI (Persero)"></span>
@@ -340,6 +323,8 @@
                             Kartu piutang
                         </li>
                     </ul>
+
+                    <span class="pm-kiri-garis-bawah"></span>
                 </div>
             </aside>
 
@@ -380,7 +365,7 @@
                                 <div class="relative">
                                     <svg class="pm-ikon-kiri" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 1 0-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 0 0 2.25-2.25v-6.75a2.25 2.25 0 0 0-2.25-2.25H6.75a2.25 2.25 0 0 0-2.25 2.25v6.75a2.25 2.25 0 0 0 2.25 2.25Z" /></svg>
                                     <input id="pm-sandi" name="password" :type="lihat ? 'text' : 'password'" type="password" required autocomplete="current-password"
-                                           placeholder="Masukkan kata sandi" class="pm-input pm-sandi" @if ($galatSandi) aria-invalid="true" @endif>
+                                           placeholder="••••••••" class="pm-input pm-sandi" @if ($galatSandi) aria-invalid="true" @endif>
                                     <button type="button" class="pm-lihat" x-on:click="lihat = !lihat" :aria-label="lihat ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'" aria-label="Tampilkan kata sandi">
                                         <svg x-show="!lihat" width="22" height="22" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7"><path stroke-linecap="round" stroke-linejoin="round" d="M2.036 12.322a1.012 1.012 0 0 1 0-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178Z" /><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" /></svg>
                                         <svg x-show="lihat" x-cloak width="22" height="22" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7"><path stroke-linecap="round" stroke-linejoin="round" d="M3.98 8.223A10.477 10.477 0 0 0 1.934 12C3.226 16.338 7.244 19.5 12 19.5c.993 0 1.953-.138 2.863-.395M6.228 6.228A10.451 10.451 0 0 1 12 4.5c4.756 0 8.773 3.162 10.065 7.498a10.522 10.522 0 0 1-4.293 5.774M6.228 6.228 3 3m3.228 3.228 3.65 3.65m7.894 7.894L21 21m-3.228-3.228-3.65-3.65m0 0a3 3 0 1 0-4.243-4.243m4.242 4.242L9.88 9.88" /></svg>

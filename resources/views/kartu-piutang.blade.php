@@ -16,7 +16,7 @@
                     <thead><tr><th>Tanggal</th><th>Cara</th><th>Nomor surat</th><th class="angka">Tunggakan saat itu</th><th>Hasil</th></tr></thead>
                     <tbody>
                         @foreach ($kartu['kontrak']->penagihan->sortByDesc('tanggal') as $t)
-                            <tr><td>{{ Fungsi::tanggal($t->tanggal) }}</td><td>{{ $t->cara }}</td><td class="font-mono text-xs">@if ($t->nomor_surat)<a class="tautan" href="{{ route('tagihan.cetak', $t) }}">{{ $t->nomor_surat }}</a>@else–@endif</td><td class="angka">{{ Fungsi::angka($t->tunggakan) }}</td><td class="text-xs">{{ $t->hasil }}</td></tr>
+                            <tr><td>{{ Fungsi::tanggal($t->tanggal) }}</td><td>{{ $t->cara }}</td><td class="font-mono text-xs">@if ($t->nomor_surat)<a class="tautan" href="{{ route('tagihan.pdf', $t) }}">{{ $t->nomor_surat }}</a>@else–@endif</td><td class="angka">{{ Fungsi::angka($t->tunggakan) }}</td><td class="text-xs">{{ $t->hasil }}</td></tr>
                         @endforeach
                     </tbody>
                 </table>

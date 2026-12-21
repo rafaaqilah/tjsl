@@ -101,7 +101,7 @@
                                     <td class="whitespace-nowrap">{{ Fungsi::tanggal($j->tanggal) }}</td>
                                     <td class="whitespace-nowrap font-mono text-xs">{{ $j->no_bukti }}</td>
                                     <td><a class="tautan" href="{{ route('kartu-piutang', ['kontrak' => $j->no_kontrak]) }}">{{ $j->no_kontrak }}</a> <span class="text-slate-500">{{ $j->kontrak?->nama_mitra }}</span></td>
-                                    <td class="angka font-semibold">{{ Fungsi::angka($j->detail->sum(fn ($d) => Fungsi::sen($d->debet))) }}</td>
+                                    <td class="angka font-semibold">{{ Fungsi::angka(Fungsi::rincianCicilan($j)['jumlah']) }}</td>
                                 </tr>
                             @endforeach
                         </tbody>

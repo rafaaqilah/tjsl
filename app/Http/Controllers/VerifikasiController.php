@@ -20,18 +20,32 @@ class VerifikasiController extends Controller
 {
     public function index(Request $request): View
     {
-        $status = $request->validate(['status' => ['nullable', Rule::in(['Menunggu', 'Diterima', 'Ditolak'])]])['status'] ?? 'Menunggu';
+        $data = $request->validate([
+            'status' => ['nullable', Rule::in(['Menunggu', 'Diterima', 'Ditolak'])],
+            'cari' => ['nullable', 'string', 'max:100'],
+        ]);
+        $status = $data['status'] ?? 'Menunggu';
+        $cari = trim((string) ($data['cari'] ?? ''));
 
         $daftarKonfirmasi = Konfirmasi::query()->with(['pengguna.kontrak', 'jurnal'])
             ->where('status', $status)
+            ->when($cari !== '', fn ($q) => $q->whereHas('pengguna', fn ($p) => $p->where('no_kontrak', 'like', "%{$cari}%")
+                ->orWhereHas('kontrak', fn ($k) => $k->cari($cari))))
             ->orderBy($status === 'Menunggu' ? 'created_at' : 'updated_at', $status === 'Menunggu' ? 'asc' : 'desc')
             ->paginate(25)->withQueryString();
 
-        $lihat = $request->integer('lihat') ? Konfirmasi::with(['pengguna.kontrak', 'jurnal.detail'])->find($request->integer('lihat')) : null;
+        // Jumlah per status untuk label tab
+        $jumlahStatus = Konfirmasi::query()->selectRaw('status, COUNT(*) as n')->groupBy('status')->pluck('n', 'status');
+
+        // Detail hanya dibuka setelah tombol Periksa/Lihat diklik
+        $idLihat = $request->integer('lihat');
+        $lihat = $idLihat ? Konfirmasi::with(['pengguna.kontrak', 'jurnal.detail', 'verifikator'])->find($idLihat) : null;
 
         return view('verifikasi', [
             'daftarKonfirmasi' => $daftarKonfirmasi,
             'status' => $status,
+            'cari' => $cari,
+            'jumlahStatus' => $jumlahStatus,
             'lihat' => $lihat,
             'posisi' => $lihat?->pengguna?->kontrak ? Fungsi::posisi($lihat->pengguna->kontrak, now()->toDateString()) : null,
             'rincian' => ($lihat && $lihat->status === 'Menunggu' && $lihat->pengguna?->kontrak)

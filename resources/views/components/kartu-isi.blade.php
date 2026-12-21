@@ -20,6 +20,8 @@
         $bank = $r['rekening'] ? \Illuminate\Support\Str::of($akunBank[$r['rekening']] ?? '')->replace('Bank ', '')->toString() : null;
         $keterangan = match (true) {
             $r['tambah_pokok'] > 0 => 'Pinjaman pokok + jasa',
+            $j->jenis === 'Angsuran' && $j->bayar === 'Pembalik' => 'Pembalik koreksi (membatalkan '.($j->dikoreksi?->no_bukti ?? 'cicilan lama').')',
+            $j->jenis === 'Angsuran' && $j->bayar === 'Koreksi' => 'Koreksi angsuran tgl '.Fungsi::tanggal($j->tanggal, 'd/m/Y').($bank ? ' · '.$bank : ''),
             $j->jenis === 'Angsuran' => 'Angsuran pokok dan jasa tgl '.Fungsi::tanggal($j->tanggal, 'd/m/Y').($bank ? ' · '.$bank : ''),
             default => $j->jenis.($j->keterangan ? ' · '.$j->keterangan : ''),
         };

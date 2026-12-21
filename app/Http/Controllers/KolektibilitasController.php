@@ -116,7 +116,11 @@ class KolektibilitasController extends Controller
         $kartu = Fungsi::kartuPiutang($kontrak, $tanggal);
 
         // Riwayat pembayaran (jurnal yang mengurangi pokok/jasa), dengan jumlah kumulatif
-        $pembayaran = $kartu['riwayat']->filter(fn ($r) => $r['bayar_pokok'] + $r['bayar_jasa'] + $r['lebih'] > 0)->values();
+        // Cicilan yang sudah dikoreksi dan jurnal pembaliknya saling meniadakan (tanggal sama), jadi keduanya tidak ditampilkan
+        $dibalik = $kartu['riwayat']->filter(fn ($r) => $r['jurnal']->bayar === 'Pembalik')->map(fn ($r) => $r['jurnal']->id_koreksi)->all();
+        $pembayaran = $kartu['riwayat']
+            ->reject(fn ($r) => $r['jurnal']->bayar === 'Pembalik' || in_array($r['jurnal']->id, $dibalik, true))
+            ->filter(fn ($r) => $r['bayar_pokok'] + $r['bayar_jasa'] + $r['lebih'] > 0)->values();
         $hariIni = \Illuminate\Support\Carbon::parse($tanggal);
 
         // Pembayaran yang tidak punya tanggal di sistem (jasa dibayar di muka / saldo awal data lama)

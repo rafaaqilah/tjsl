@@ -59,7 +59,6 @@ class RekapPenerimaanController extends Controller
     /** Setiap jurnal angsuran = satu penerimaan, dipecah pokok, jasa, dan kelebihan bayar. */
     private function transaksi(string $dari, string $sampai): Collection
     {
-        $akun = config('tjsl.akun');
 
         return Jurnal::query()
             ->where('jenis', 'Angsuran')
@@ -73,10 +72,8 @@ class RekapPenerimaanController extends Controller
                 'no_kontrak' => $j->no_kontrak,
                 'nama' => $j->kontrak?->nama_mitra,
                 'wilayah' => $j->kontrak?->kabupaten,
-                'jumlah' => $j->detail->sum(fn ($d) => Fungsi::sen($d->debet)),
-                'pokok' => $j->detail->where('kode_akun', $akun['piutang'])->sum(fn ($d) => Fungsi::sen($d->kredit)),
-                'jasa' => $j->detail->where('kode_akun', $akun['pendapatan_jasa'])->sum(fn ($d) => Fungsi::sen($d->kredit)),
-                'lebih' => $j->detail->where('kode_akun', $akun['lebih_bayar'])->sum(fn ($d) => Fungsi::sen($d->kredit)),
+                // Nilai bersih: jurnal pembalik koreksi bernilai minus
+                ...Fungsi::rincianCicilan($j),
             ]);
     }
 

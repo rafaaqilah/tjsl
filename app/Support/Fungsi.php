@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Models\Akun;
+use App\Models\JejakAudit;
 use App\Models\Jurnal;
 use App\Models\Konfirmasi;
 use App\Models\Kontrak;
@@ -320,13 +321,17 @@ class Fungsi
             ->with('detail')->orderBy('tanggal')->orderBy('id')->get()
             ->map(function (Jurnal $j) use ($akunPiutang, $akun, &$saldoPokok, &$saldoJasa) {
                 $piutang = $j->detail->whereIn('kode_akun', $akunPiutang);
-                $tambahPokok = $piutang->sum(fn ($d) => self::sen($d->debet));
-                $bayarPokok = $piutang->sum(fn ($d) => self::sen($d->kredit));
+                // Jurnal cicilan (termasuk pembalik koreksi) hanya mengurangi/menambah pembayaran, bukan pinjaman baru
+                $cicilan = $j->jenis === 'Angsuran';
+                $tambahPokok = $cicilan ? 0 : $piutang->sum(fn ($d) => self::sen($d->debet));
+                $bayarPokok = $cicilan ? $piutang->sum(fn ($d) => self::sen($d->kredit) - self::sen($d->debet)) : $piutang->sum(fn ($d) => self::sen($d->kredit));
                 $bayarJasa = $j->detail->where('kode_akun', $akun['pendapatan_jasa'])->sum(fn ($d) => self::sen($d->kredit) - self::sen($d->debet));
                 $lebih = $j->detail->where('kode_akun', $akun['lebih_bayar'])->sum(fn ($d) => self::sen($d->kredit) - self::sen($d->debet));
                 $saldoPokok += $tambahPokok - $bayarPokok;
                 $saldoJasa -= $bayarJasa;
-                $rekening = $j->detail->first(fn ($d) => self::sen($d->debet) > 0 && ! in_array($d->kode_akun, $akunPiutang, true))?->kode_akun;
+                $rekening = $cicilan
+                    ? $j->detail->first(fn ($d) => in_array($d->kode_akun, [$akun['kas'], $akun['bank_mandiri'], $akun['bank_bri']], true))?->kode_akun
+                    : $j->detail->first(fn ($d) => self::sen($d->debet) > 0 && ! in_array($d->kode_akun, $akunPiutang, true))?->kode_akun;
 
                 return ['jurnal' => $j, 'tambah_pokok' => $tambahPokok, 'bayar_pokok' => $bayarPokok, 'bayar_jasa' => $bayarJasa,
                     'lebih' => $lebih, 'saldo_pokok' => $saldoPokok, 'saldo_jasa' => max(0, $saldoJasa), 'rekening' => $rekening];
@@ -513,6 +518,8 @@ class Fungsi
                 'otomatis' => $kepala['otomatis'] ?? false,
                 'referensi' => $referensi,
                 'dibuat_oleh' => $pengguna?->id,
+                // Kolom khusus cicilan (Entry Cicilan): nomor angsuran, jenis bayar, cicilan yang dikoreksi, no. referensi bank
+                ...array_intersect_key($kepala, array_flip(['no_angsuran', 'bayar', 'id_koreksi', 'no_referensi'])),
             ]);
 
             foreach ($baris as [$kode, $debet, $kredit]) {
@@ -542,12 +549,13 @@ class Fungsi
         ?string $referensi,
         ?User $pengguna,
         ?array $bagianManual = null,
+        array $tambahan = [],
     ): Jurnal {
         if ($jumlah <= 0) {
             throw ValidationException::withMessages(['jumlah' => 'Jumlah cicilan harus lebih dari nol.']);
         }
 
-        $jurnal = DB::transaction(function () use ($kontrak, $tanggal, $jumlah, $rekening, $keterangan, $referensi, $pengguna, $bagianManual) {
+        $jurnal = DB::transaction(function () use ($kontrak, $tanggal, $jumlah, $rekening, $keterangan, $referensi, $pengguna, $bagianManual, $tambahan) {
             Kontrak::query()->whereKey($kontrak->no_kontrak)->lockForUpdate()->first();
 
             if ($referensi !== null && ($lama = Jurnal::query()->where('referensi', $referensi)->first())) {
@@ -575,6 +583,8 @@ class Fungsi
                 'keterangan' => $keterangan ?: "Cicilan {$kontrak->no_kontrak} a.n. {$kontrak->nama_mitra}",
                 'referensi' => $referensi,
                 'otomatis' => true,
+                // no_angsuran, bayar, id_koreksi, no_referensi (opsional, dari Entry Cicilan)
+                ...array_intersect_key($tambahan, array_flip(['no_angsuran', 'bayar', 'id_koreksi', 'no_referensi'])),
             ], [
                 [$rekening, $jumlah, 0],
                 [$akun['piutang'], 0, $bagian['pokok']],
@@ -587,6 +597,126 @@ class Fungsi
         self::perbaruiStatusLunas($kontrak);
 
         return $jurnal;
+    }
+
+    /**
+     * Rincian satu jurnal cicilan dengan tanda (+/-): jurnal Pembalik bernilai minus,
+     * sehingga jumlah per periode tetap benar setelah koreksi.
+     *
+     * @return array{jumlah:int, pokok:int, jasa:int, lebih:int}
+     */
+    public static function rincianCicilan(Jurnal $jurnal): array
+    {
+        $akun = config('tjsl.akun');
+        $bersih = fn (string $kode) => $jurnal->detail->where('kode_akun', $kode)->sum(fn ($d) => self::sen($d->kredit) - self::sen($d->debet));
+        $pokok = $bersih($akun['piutang']);
+        $jasa = $bersih($akun['pendapatan_jasa']);
+        $lebih = $bersih($akun['lebih_bayar']);
+
+        return ['jumlah' => $pokok + $jasa + $lebih, 'pokok' => $pokok, 'jasa' => $jasa, 'lebih' => $lebih];
+    }
+
+    /**
+     * Koreksi cicilan tanpa mengubah atau menghapus data lama:
+     * 1) jurnal Pembalik membalik semua baris jurnal lama (debet <-> kredit),
+     * 2) jurnal Koreksi mencatat cicilan yang benar (pembagian otomatis atau manual),
+     * 3) jejak audit menyimpan siapa, kapan, alasan, data sebelum dan sesudah.
+     * Semuanya dalam satu DB transaction.
+     *
+     * @param  array{pokok:int, jasa:int, lebih:int}|null  $bagianManual
+     * @return array{pembalik:Jurnal, baru:Jurnal}
+     */
+    public static function koreksiCicilan(
+        Jurnal $lama,
+        Kontrak $kontrak,
+        string $tanggal,
+        int $jumlah,
+        string $rekening,
+        ?string $keterangan,
+        string $referensi,
+        array $tambahan,
+        string $alasan,
+        User $pengguna,
+        ?string $alamatIp = null,
+        ?array $bagianManual = null,
+    ): array {
+        $hasil = DB::transaction(function () use ($lama, $kontrak, $tanggal, $jumlah, $rekening, $keterangan, $referensi, $tambahan, $alasan, $pengguna, $alamatIp, $bagianManual) {
+            Kontrak::query()->whereKey($kontrak->no_kontrak)->lockForUpdate()->first();
+            $lama = Jurnal::query()->with('detail')->lockForUpdate()->findOrFail($lama->id);
+
+            // Tombol ditekan dua kali: kembalikan hasil koreksi yang sudah tersimpan
+            if ($baru = Jurnal::query()->where('referensi', $referensi)->first()) {
+                return ['pembalik' => $lama->pembalik()->firstOrFail(), 'baru' => $baru, 'ulang' => true];
+            }
+            if ($lama->jenis !== 'Angsuran' || $lama->no_kontrak !== $kontrak->no_kontrak) {
+                throw ValidationException::withMessages(['id_koreksi' => 'Cicilan yang dikoreksi bukan milik kontrak ini.']);
+            }
+            if ($lama->jenisBayar() === 'Pembalik') {
+                throw ValidationException::withMessages(['id_koreksi' => 'Jurnal pembalik tidak bisa dikoreksi.']);
+            }
+            if ($lama->pembalik()->exists()) {
+                throw ValidationException::withMessages(['id_koreksi' => "Cicilan {$lama->no_bukti} sudah pernah dikoreksi."]);
+            }
+
+            $sebelum = [
+                'no_bukti' => $lama->no_bukti,
+                'tanggal' => $lama->tanggal->toDateString(),
+                'no_angsuran' => $lama->no_angsuran,
+                'bayar' => $lama->jenisBayar(),
+                'no_referensi' => $lama->no_referensi ?? (str_starts_with((string) $lama->referensi, 'mutasi:') ? substr($lama->referensi, 7) : null),
+                'keterangan' => $lama->keterangan,
+                ...self::rincianCicilan($lama),
+                'baris' => $lama->detail->map(fn ($d) => ['akun' => $d->kode_akun, 'debet' => self::sen($d->debet), 'kredit' => self::sen($d->kredit)])->values()->all(),
+            ];
+
+            // 1) Pembalik: baris jurnal lama dibalik apa adanya, bertanggal sama dengan cicilan lama
+            //    supaya saldo pada tanggal berapa pun tidak menghitung cicilan lama
+            $pembalik = self::simpanJurnal([
+                'tanggal' => $lama->tanggal->toDateString(),
+                'jenis' => 'Angsuran',
+                'no_kontrak' => $kontrak->no_kontrak,
+                'keterangan' => "Pembalik {$lama->no_bukti} (koreksi): {$alasan}",
+                'referensi' => 'balik:'.$lama->id,
+                'otomatis' => true,
+                'no_angsuran' => $lama->no_angsuran,
+                'bayar' => 'Pembalik',
+                'id_koreksi' => $lama->id,
+            ], $lama->detail->map(fn ($d) => [$d->kode_akun, self::sen($d->kredit), self::sen($d->debet)])->all(), $pengguna);
+
+            // 2) Cicilan yang benar, dihitung setelah cicilan lama dibalik
+            $baru = self::catatCicilan($kontrak, $tanggal, $jumlah, $rekening,
+                $keterangan ?: "Koreksi {$lama->no_bukti} · cicilan {$kontrak->no_kontrak} a.n. {$kontrak->nama_mitra}",
+                $referensi, $pengguna, $bagianManual, ['bayar' => 'Koreksi', 'id_koreksi' => $lama->id] + $tambahan);
+            $baru->load('detail');
+
+            // 3) Jejak audit
+            JejakAudit::create([
+                'id_pengguna' => $pengguna->id,
+                'aksi' => 'Koreksi cicilan',
+                'no_kontrak' => $kontrak->no_kontrak,
+                'tabel' => 'jurnal',
+                'id_data' => $lama->id,
+                'alasan' => $alasan,
+                'data_sebelum' => $sebelum,
+                'data_sesudah' => [
+                    'no_bukti_pembalik' => $pembalik->no_bukti,
+                    'no_bukti' => $baru->no_bukti,
+                    'tanggal' => $baru->tanggal->toDateString(),
+                    'no_angsuran' => $baru->no_angsuran,
+                    'no_referensi' => $baru->no_referensi,
+                    'keterangan' => $baru->keterangan,
+                    ...self::rincianCicilan($baru),
+                    'baris' => $baru->detail->map(fn ($d) => ['akun' => $d->kode_akun, 'debet' => self::sen($d->debet), 'kredit' => self::sen($d->kredit)])->values()->all(),
+                ],
+                'alamat_ip' => $alamatIp,
+            ]);
+
+            return ['pembalik' => $pembalik, 'baru' => $baru, 'ulang' => false];
+        });
+
+        self::perbaruiStatusLunas($kontrak);
+
+        return $hasil;
     }
 
     /**
@@ -1241,7 +1371,7 @@ class Fungsi
         $saldoAwal = array_sum(array_intersect_key(self::saldoSemuaAkun(Carbon::parse($awalTahun)->subDay()->toDateString()), array_flip($kodeKas)));
         $pengembalianPokok = self::sen(DB::table('jurnal_detail')->join('jurnal', 'jurnal.id', '=', 'jurnal_detail.id_jurnal')
             ->where('jurnal.jenis', 'Angsuran')->whereBetween('jurnal.tanggal', [$awalTahun, $sampai])
-            ->where('jurnal_detail.kode_akun', $akun['piutang'])->sum('jurnal_detail.kredit'));
+            ->where('jurnal_detail.kode_akun', $akun['piutang'])->sum(DB::raw('jurnal_detail.kredit - jurnal_detail.debet'))); // bersih dari pembalik koreksi
         $penyaluran = self::sen(DB::table('jurnal_detail')->join('jurnal', 'jurnal.id', '=', 'jurnal_detail.id_jurnal')
             ->where('jurnal.jenis', 'Penyaluran')->whereBetween('jurnal.tanggal', [$awalTahun, $sampai])
             ->where('jurnal_detail.kode_akun', $akun['piutang'])->sum('jurnal_detail.debet'));
@@ -1615,7 +1745,6 @@ class Fungsi
             ['Rekap Penerimaan', 'rekap-penerimaan', 'uang'],
             ['Kolektibilitas', 'kolektibilitas', 'grafik'],
             ['Tunggakan & Surat Tagih', 'tagihan', 'surat'],
-            ['Penyisihan Piutang', 'penyisihan', 'timbangan'],
         ];
 
         $menu['Laporan'] = $laporan;

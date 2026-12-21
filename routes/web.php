@@ -17,7 +17,6 @@ use App\Http\Controllers\MitraBinaanController;
 use App\Http\Controllers\NeracaSaldoController;
 use App\Http\Controllers\PenggunaController;
 use App\Http\Controllers\PenyaluranController;
-use App\Http\Controllers\PenyisihanController;
 use App\Http\Controllers\PortalMitraController;
 use App\Http\Controllers\ProposalController;
 use App\Http\Controllers\RekapPenerimaanController;
@@ -111,6 +110,7 @@ Route::middleware("akses:{$ops},{$akt}")->group(function () {
     Route::get('/jaminan/{jaminan}/lihat', [JaminanController::class, 'lihat'])->whereNumber('jaminan')->name('jaminan.lihat');
     Route::get('/cicilan', [CicilanController::class, 'index'])->name('cicilan');
     Route::get('/cicilan/rincian', [CicilanController::class, 'rincian'])->name('cicilan.rincian');
+    Route::get('/cicilan/cari', [CicilanController::class, 'cari'])->name('cicilan.cari');
     Route::get('/akun', [AkunController::class, 'index'])->name('akun');
     Route::get('/penyaluran', [PenyaluranController::class, 'index'])->name('penyaluran');
     Route::get('/penyaluran/{penyaluran}/lihat', [PenyaluranController::class, 'lihat'])->whereNumber('penyaluran')->name('penyaluran.lihat');
@@ -120,9 +120,8 @@ Route::middleware("akses:{$ops},{$akt}")->group(function () {
     Route::get('/kolektibilitas', [KolektibilitasController::class, 'index'])->name('kolektibilitas');
     Route::get('/kolektibilitas/{kontrak}', [KolektibilitasController::class, 'lihat'])->name('kolektibilitas.lihat');
     Route::get('/tagihan', [TagihanController::class, 'index'])->name('tagihan');
-    Route::get('/penyisihan', [PenyisihanController::class, 'index'])->name('penyisihan');
-    Route::get('/penyisihan/kertas-kerja', [PenyisihanController::class, 'kertasKerja'])->name('penyisihan.kertas-kerja');
     Route::get('/tagihan/{surat}/cetak', [TagihanController::class, 'cetak'])->name('tagihan.cetak');
+    Route::get('/tagihan/{surat}/pdf', [TagihanController::class, 'pdf'])->whereNumber('surat')->name('tagihan.pdf');
 });
 
 // Entry oleh Staf Operasional
@@ -170,15 +169,11 @@ Route::middleware("akses:{$ops},{$adm}")->group(function () {
 // Entry cicilan, penyaluran, dan jurnal (input sendiri + generate): Staf Operasional dan Staf Akuntansi
 Route::middleware("akses:{$ops},{$akt}")->group(function () {
     Route::get('/cicilan/tambah', [CicilanController::class, 'tambah'])->name('cicilan.tambah');
-    Route::get('/penyisihan/tambah', [PenyisihanController::class, 'tambah'])->name('penyisihan.tambah');
-    Route::post('/penyisihan', [PenyisihanController::class, 'simpan'])->name('penyisihan.simpan');
     Route::get('/penyaluran/tambah', [PenyaluranController::class, 'tambah'])->name('penyaluran.tambah');
     Route::get('/jurnal/tambah', [JurnalController::class, 'tambah'])->name('jurnal.tambah');
     Route::get('/akun/tambah', [AkunController::class, 'tambah'])->name('akun.tambah');
     Route::get('/akun/{akun}/ubah', [AkunController::class, 'ubahForm'])->name('akun.edit');
     Route::post('/cicilan', [CicilanController::class, 'simpan'])->name('cicilan.simpan');
-    Route::get('/cicilan/{jurnal}/ubah', [CicilanController::class, 'ubahForm'])->whereNumber('jurnal')->name('cicilan.edit');
-    Route::put('/cicilan/{jurnal}', [CicilanController::class, 'ubah'])->whereNumber('jurnal')->name('cicilan.ubah');
     Route::post('/penyaluran', [PenyaluranController::class, 'simpan'])->name('penyaluran.simpan');
     Route::post('/jurnal', [JurnalController::class, 'simpan'])->name('jurnal.simpan');
     Route::post('/akun', [AkunController::class, 'simpan'])->name('akun.simpan');
